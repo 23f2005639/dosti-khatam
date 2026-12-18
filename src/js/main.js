@@ -47,6 +47,7 @@ let scene = 'load',
 // ---------- layout ----------
 let quality = 1,
   slow = 0; // quality drops by itself on weak machines
+const qualityOf = {}; // ...for each game on its own: the 3D shooter must not blur the 2D games
 // Scale the 1280 x 720 page to the window, keeping its shape. stage.s is the scale on screen,
 // stage.k how many real pixels the canvas has for each page pixel.
 function fit() {
@@ -453,6 +454,8 @@ function playOnline(i) {
 // step(dt), draw(c), key(player, button, down), at(x), side(player, x), done and results().
 function play(o) {
   game?.stop?.();
+  quality = qualityOf[G.id] ?? 1;
+  fit();
   game =
     G.id === 'adjust'
       ? new AdjustGame(o)
@@ -819,7 +822,7 @@ function frame(now) {
   if (scene === 'play' && !paused) {
     slow = clamp(slow + (dt > 0.024 ? dt : -dt * 2), 0, 1);
     if (slow >= 1 && quality > 0.4) {
-      quality *= 0.75;
+      quality = qualityOf[G.id] = quality * 0.75;
       slow = 0;
       fit();
     }

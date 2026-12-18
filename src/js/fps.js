@@ -1347,15 +1347,20 @@ class FpsGame {
       canvas.id = 'gl';
       canvas.style.display = 'none';
       stage.insertBefore(canvas, cv);
-      const renderer = new T3.WebGLRenderer({ canvas, antialias: !IS_TOUCH, powerPreference: 'high-performance' });
-      renderer.shadowMap.enabled = !IS_TOUCH;
-      renderer.shadowMap.type = T3.PCFSoftShadowMap;
+      const renderer = new T3.WebGLRenderer({ canvas, antialias: !IS_TOUCH, powerPreference: 'high-performance' }),
+        gl = renderer.getContext(),
+        name = gl.getParameter(gl.RENDERER), // Chrome hides the chip's name behind "WebKit WebGL"; Firefox does not
+        dbg = /webkit webgl/i.test(name) && gl.getExtension('WEBGL_debug_renderer_info'),
+        // No graphics chip (old laptops, lab PCs, test machines): the CPU draws every pixel, so draw fewer, no shadows
+        soft = /swiftshader|llvmpipe|software|basic render/i.test(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : name);
+      renderer.shadowMap.enabled = !IS_TOUCH && !soft;
+      renderer.shadowMap.type = T3.PCFShadowMap;
       const world = buildWorld();
       placeModels(world, { bus, vespa });
       const busModel = bus
         ? fitModel(bus.scene.clone(), 2.6, 3.1, 10, true)
         : new T3.Mesh(new T3.BoxGeometry(2.6, 3.1, 10), toon('#ffd21f'));
-      return { M: { hosteller, dayscholar }, clips, canvas, renderer, world, busModel, fx: new Effects(world.scene) };
+      return { M: { hosteller, dayscholar }, clips, canvas, renderer, soft, world, busModel, fx: new Effects(world.scene) };
     })();
     return FpsGame.loading;
   }
@@ -2088,7 +2093,7 @@ class FpsGame {
   }
   render(dt) {
     const R = this.res,
-      k = Math.min(stage.k, IS_TOUCH ? 1.1 : 1.6),
+      k = Math.min(stage.k, R.soft ? 0.6 : IS_TOUCH ? 1.1 : 1.6),
       w = Math.round(W * k),
       h = Math.round(H * k),
       f = this.mine,
