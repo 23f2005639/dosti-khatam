@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Dosti Khatam</title>
+<link rel="icon" href="assets/img/auto.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+
+  <section id="menu" class="scr" hidden>
+    <h1>Dosti Khatam</h1>
+    <p class="tag">3 games. Har game mein ek dost kam.</p>
+    <div id="rack"></div>
+    <button id="join" class="btn">Room join karo</button>
+    <button id="credits" class="link">Credits</button>
+  </section>
+
+  <section id="setup" class="scr" hidden>
+    <div id="bigcover"></div>
+    <div class="sheet">
+      <h2 id="s-name"></h2>
+      <p id="s-how"></p>
+      <div class="two"><fieldset id="f-n"><legend>Kitne players?</legend><div class="opts" id="s-n"></div></fieldset>
+      <fieldset id="f-c"><legend>P1 ka control?</legend><div class="opts" id="s-c"></div></fieldset></div>
+      <fieldset id="f-m"><legend>Kaise kheloge?</legend><div class="opts" id="s-m"></div></fieldset>
+      <p id="s-keys"></p>
+      <div class="row"><button id="back" class="btn">Wapas</button><button id="go" class="btn main">Shuru karo</button></div>
+    </div>
+  </section>
+
+  <section id="lobby" class="scr dim" hidden>
+    <div class="sheet mid"><h2 id="l-title"></h2><p id="l-text" role="status"></p>
+      <output id="l-code"></output><button id="l-copy" class="btn">Link copy karo</button>
+      <form id="l-form" class="row"><input id="l-in" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="Room code"><button class="btn main">Join karo</button></form>
+      <ol id="l-list"></ol>
+      <fieldset id="f-lc"><legend>Tumhara control?</legend><div class="opts" id="l-c"></div></fieldset>
+      <div class="row"><button id="l-back" class="btn">Room chhodo</button><button id="l-go" class="btn main"></button></div></div>
+  </section>
+
+  <section id="turn" class="scr dim" hidden>
+    <div class="sheet mid"><h2 id="t-name"></h2><p id="t-text"></p><div class="row"><button id="t-go" class="btn main">Taiyaar!</button></div></div>
+  </section>
+
+  <section id="over" class="scr" hidden>
+    <div class="sheet right"><h2 id="o-title"></h2><ol id="o-list"></ol><p id="o-best"></p><div class="row"><button id="again" class="btn main">Phir se</button><button id="o-menu" class="btn">Dusra game</button></div></div>
+  </section>
+
+  <section id="pause" class="scr dim" hidden>
+    <div class="sheet mid"><h2>Chai break</h2><p id="p-text"></p><div class="row"><button id="resume" class="btn main">Chalu karo</button><button id="quit" class="btn">Menu</button></div></div>
+  </section>
+
+  <section id="cred" class="scr dim" hidden>
+    <div class="sheet mid"><h2>Credits</h2>
+      <p>Props: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, CC BY-SA 4.0. Fonts: Modak and Baloo 2 (Ek Type), OFL. Sound effects: Freesound, CC0. Online rooms: <a href="https://peerjs.com" target="_blank" rel="noopener">PeerJS</a>, MIT. Meme voices and film songs belong to their owners: private, non-commercial showcase only.</p>
+      <div class="row"><button id="c-ok" class="btn main">Theek hai</button></div></div>
+  </section>
+
+  <div id="tools"><button id="b-pause" aria-label="Pause" hidden>II</button><button id="b-mute" aria-label="Sound on or off">♪</button></div>
+</div>
+<p id="rotate">Phone ko aada karo (landscape)</p>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/people.js"></script>
+<script src="js/adjust.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/chai.js"></script>
+<script src="js/pair.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
