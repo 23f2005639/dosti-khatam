@@ -42,14 +42,14 @@ const HERO = {
     team: 0,
     model: 'hosteller',
     tag: 'Hosteller · RNT Boys Hostel, DAVV · 7th semester',
-    e: { name: '2 Baje Wali Maggi', cd: 16, text: '2.5 second mein 40 josh wapas' },
+    e: { name: '2 Baje Wali Maggi', cd: 16, text: '2.5 second mein 30 josh wapas' },
     q: { name: 'Warden Aa Gaya!', text: '14 m tak ke dushman 2 second jam, aur 4 second deewar ke paar dikhenge' },
   },
   shreyas: {
     team: 1,
     model: 'dayscholar',
     tag: 'Day Scholar · IIPS · 8:10 wali bus',
-    e: { name: 'Bus Pakadni Hai!', cd: 7, text: 'ek tez dash, jidhar chal rahe ho' },
+    e: { name: 'Bus Pakadni Hai!', cd: 7, text: 'tez dash jidhar chal rahe ho, us pal pani nahi lagta' },
     q: { name: '8:10 Wali Bus', text: 'seedhi line mein college bus daudti hai: 90 damage' },
   },
 };
@@ -1523,7 +1523,7 @@ class FpsGame {
       f.reveal = Math.max(0, f.reveal - dt);
       if (f.heal > 0) {
         f.heal -= dt;
-        if (f.alive) f.hp = Math.min(FP.HP, f.hp + 16 * dt); // Maggi: 40 josh over 2.5 s
+        if (f.alive) f.hp = Math.min(FP.HP, f.hp + 12 * dt); // Maggi: 30 josh over 2.5 s (at 40, hostellers won 3 bot matches in 4)
       }
       if (this.state === 'play' && f.alive) f.ult = Math.min(FP.ULT, f.ult + 0.7 * dt);
       if (!f.alive && (f.deadT += dt) >= FP.RESPAWN && this.state === 'play') this.respawn(f);
@@ -1729,6 +1729,7 @@ class FpsGame {
     }
     if (!this.host) return Net.game({ t: 'ab', w: 'e' });
     if (f.hero === 'mridul') f.heal = 2.5;
+    else f.safe = Math.max(f.safe, 0.3); // the dash is too quick to hit: Shreyas's answer to Maggi in a duel
     this.emit({ e: 'power', by: f.i });
   }
   useQ(f) {
@@ -1890,6 +1891,7 @@ class FpsGame {
       if (m.w === 'e' && f.cdE <= 1) {
         f.cdE = HERO[f.hero].e.cd;
         if (f.hero === 'mridul') f.heal = 2.5;
+        else f.safe = Math.max(f.safe, 0.3);
         this.emit({ e: 'power', by: f.i });
       } else if (m.w === 'q' && f.ult >= FP.ULT - 1) this.ultimate(f, num(m.yaw, -1e4, 1e4) ?? f.yaw);
     } else if (m.t === 's' && !this.host && from === 0) this.snapshot(m);
