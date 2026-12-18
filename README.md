@@ -8,7 +8,7 @@ Three 2D games in one menu, for friends on one laptop or on up to 4 laptops. The
 
 **Change the game:** edit the files in `src/`, run `python3 build.py`, and open `index.html`. Never edit `index.html` itself, it is overwritten. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains the code.
 
-**Publish:** push to `main`. GitHub builds the game, tests it, and updates the website only if every test passes, in a few minutes. `azure-setup.sh` made the Azure side, once.
+**Publish:** push to `main`. Vercel builds the game (see `vercel.json`) and updates the website, unless the code has a syntax error. GitHub runs the full tests at the same time but does not hold the website back, so run `npm test` before a big push.
 
 | Game | Players | Keys |
 |---|---|---|

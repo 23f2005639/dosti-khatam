@@ -8,7 +8,7 @@ export const SHOTS = fileURLToPath(new globalThis.URL('shots/', import.meta.url)
 
 export const menuReady = () => !document.querySelector('#menu').hidden;
 
-// Print one result; any FAIL makes the whole run fail, which stops a deploy.
+// Print one result; any FAIL makes the whole run fail.
 export function ok(name, pass, extra = '') {
   console.log(pass ? 'ok  ' : 'FAIL', name, extra);
   if (!pass) process.exitCode = 1;

@@ -1,0 +1,25 @@
+# Every push: build the game and play it in a hidden browser. A red cross on GitHub means something broke.
+# Publishing is separate: Vercel watches the main branch itself (settings in vercel.json).
+name: Test
+on: [push]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build index.html
+        run: python3 build.py
+      - name: Test
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test

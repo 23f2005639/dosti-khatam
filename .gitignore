@@ -1,6 +1,6 @@
 # Built by build.py (10 MB): the pipeline builds it fresh, so it never bloats the history
 /index.html
-/site/
+/public/
 node_modules/
 tests/shots/
 __pycache__/
