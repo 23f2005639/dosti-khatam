@@ -4,7 +4,7 @@ const { b, p, errs } = await open();
 console.log(
   JSON.stringify(
     await p.evaluate(() => {
-      const cast = ['chintu', 'mistri', 'ghee', 'aunty'],
+      const cast = ['chintu', 'mistri', 'saif', 'aunty'],
         out = {},
         N = 800;
       const run = (seed, humans, act, survival) => {

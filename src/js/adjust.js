@@ -13,7 +13,7 @@ const ADJ_KEYS = [
 const STATS = {
   chintu: { m: 0.94, ch: 0.62, pow: 1.07, fr: 1.06 },
   mistri: { m: 1.22, ch: 0.95, pow: 0.96, fr: 1.12 },
-  ghee: { m: 1.08, ch: 0.8, pow: 1.02, fr: 0.74 },
+  saif: { m: 1.08, ch: 0.8, pow: 1.02, fr: 0.74 },
   aunty: { m: 1.02, ch: 0.74, pow: 1, fr: 1 },
   conductor: { m: 1, ch: 0.8, pow: 0.9, fr: 1 },
   dadi: { m: 0.85, ch: 0.7, pow: 0.9, fr: 1 },
@@ -52,7 +52,7 @@ class SeatSim {
   //   sway, dir     everyone rocks left and right; dir is the side they lean to, and the side they will shove
   //   charge        0..1 while the button is held
   //   lunge         seconds left of the shove itself
-  //   slip          seconds of less grip after touching Ghee Uncle
+  //   slip          seconds of less grip after touching Saif and his ghee
   //   lastBy        who shoved them last, so the fall is credited to the right person
   make(id, x, human, slot) {
     return {
@@ -239,9 +239,9 @@ class SeatSim {
             on.ouch = 0.5;
             on.lastBy = by.lunge > 0 || !by.lastBy || this.t - by.hitAt > 1.2 ? by : by.lastBy;
             on.hitAt = this.t; // a shove passed down the row still belongs to whoever started it
-            // touching Ghee Uncle makes you slippery
-            if (by.id === 'ghee') on.slip = 0.35;
-            if (on.id === 'ghee') by.slip = 0.35;
+            // Saif is covered in ghee: touching him makes you slippery
+            if (by.id === 'saif') on.slip = 0.35;
+            if (on.id === 'saif') by.slip = 0.35;
             if (on.charging) {
               on.charge *= 0.4;
               on.full = 0;
@@ -265,7 +265,7 @@ class SeatSim {
         // Survival: an empty place is refilled, faster and faster as time goes on.
         this.queue.push({
           t: Math.max(0.5, 1.6 - this.t / 60),
-          id: ['chintu', 'mistri', 'ghee', 'aunty', 'dadi', 'chacha', 'tau'][Math.floor(this.R() * 7)],
+          id: ['chintu', 'mistri', 'saif', 'aunty', 'dadi', 'chacha', 'tau'][Math.floor(this.R() * 7)],
         });
       } else if (p.slot >= 0) {
         const left = this.b.filter((q) => q.slot >= 0);
@@ -310,7 +310,7 @@ class AdjustGame {
       voiceT: 0,
     });
     const R = rng(seed);
-    this.cast = ['chintu', 'mistri', 'ghee', 'aunty'];
+    this.cast = ['chintu', 'mistri', 'saif', 'aunty'];
     for (let i = 3; i > 0; i--) {
       const j = Math.floor(R() * (i + 1));
       [this.cast[i], this.cast[j]] = [this.cast[j], this.cast[i]];
@@ -648,7 +648,7 @@ class AdjustGame {
             burst: '#e8262c',
           });
         }
-        if (e.on.slip > 0 && e.by.id === 'ghee' && big)
+        if (e.on.slip > 0 && e.by.id === 'saif' && big)
           this.fx.text('FISAL GAYA!', X(e.on.x), SEAT_Y - 300, { size: 30, col: '#ffe9a8' });
       }
       if (e.k === 'warn') {
@@ -677,7 +677,9 @@ class AdjustGame {
         const by = p.lastBy && p.lastBy.id;
         if (this.voiceT <= 0) {
           this.voiceT = 4;
-          Snd.say(by === 'mistri' ? 'grout-bhar-denge' : by === 'ghee' ? 'ghee-waah-waah' : 'abe-sale');
+          Snd.say(
+            by === 'saif' || p.id === 'saif' ? 'do-saal-ka-ghee' : by === 'mistri' ? 'grout-bhar-denge' : 'abe-sale',
+          );
         }
       }
     }
@@ -940,7 +942,14 @@ class AdjustGame {
       const k = ease(this.stT * 3);
       c.scale(k, k);
       S(c, burst(420, 105, 18), '#e8262c', 6, 0);
-      txt(c, this.survival ? `${this.sim.ousted} GIRAYE!` : `${this.name(w)} JEETA!`, 0, 30, 84, { fill: '#ffe01b' });
+      txt(
+        c,
+        this.survival ? `${this.sim.ousted} GIRAYE!` : `${this.name(w)} JEETA!`,
+        0,
+        30,
+        this.survival || this.name(w).length < 12 ? 84 : 66,
+        { fill: '#ffe01b' },
+      );
       c.restore();
     }
   }

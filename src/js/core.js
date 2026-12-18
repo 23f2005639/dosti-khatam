@@ -143,12 +143,33 @@ function img(c, n, x, y, s, flip, rot = 0) {
 }
 
 // ---------- sound ----------
+// What each voice clip says, shown as a subtitle while it plays.
+const LINES = {
+  'do-saal-ka-ghee': 'Saif: "Aapko gauravshali Govardhan ghee ke saath do saal ka bhandar milega!"',
+  'ghee-waah-waah': '"Waah! Waah!"',
+  'abe-sale': '"Abe saale!"',
+  'apni-aukaat': '"Apni aukaat mein raha karo!"',
+  'grout-bhar-denge': 'Mistri: "Usmein grout bhar denge!"',
+  'money-follows-my-brother': '"Money follows my brother!"',
+  'penguin-mountains': '"...heading straight towards the mountains."',
+  'nana-patekar-laugh': '"Hahahaha!"',
+};
 const Snd = {
   muted: false,
   quiet: false,
   pool: {},
   music: null,
   voice: null,
+  said: '', // name of the last voice clip
+  duck: 1, // music and effects volume, turned down while someone speaks
+  get talking() {
+    return !!this.voice && !this.voice.paused && !this.voice.ended;
+  },
+  // Every frame: fade the background down quickly when a voice starts, and back up gently after it.
+  level(dt) {
+    this.duck = lerp(this.duck, this.talking ? 0.2 : 1, 1 - Math.exp(-dt * (this.talking ? 25 : 4)));
+    for (const a of [this.music, ...Object.values(this.loops)]) if (a) a.volume = clamp(a.base * this.duck, 0, 1);
+  },
   loops: {},
   // One <audio> element plays one sound at a time, so each sound keeps up to 4 copies. This returns a free copy,
   // or null if all 4 are busy (then that one hit is simply silent).
@@ -178,7 +199,7 @@ const Snd = {
     if (!a) return null;
     a.preservesPitch = false;
     a.playbackRate = clamp(rate, 0.3, 3);
-    a.volume = clamp(vol, 0, 1);
+    a.volume = clamp(this.talking ? vol * 0.35 : vol, 0, 1);
     a.currentTime = 0;
     a.play().catch(() => {});
     return a;
@@ -186,8 +207,9 @@ const Snd = {
   // Meme voices: only one at a time, never talking over each other.
   say(n) {
     if (this.quiet) return;
-    if (this.voice && !this.voice.paused && !this.voice.ended) return;
+    if (this.talking) return;
     this.voice = this.play(n, 1);
+    this.said = n;
   },
   // Background music. Asking for the track that is already playing does not restart it.
   bgm(n, vol = 0.4) {
@@ -200,7 +222,8 @@ const Snd = {
     if (!n) return;
     const a = new Audio(asset(`assets/audio/${n}.mp3`));
     a.loop = true;
-    a.volume = vol;
+    a.base = vol;
+    a.volume = vol * this.duck;
     a.name = n;
     this.music = a;
     if (!this.muted) a.play().catch(() => {});
@@ -217,7 +240,8 @@ const Snd = {
       a.loop = true;
       a.preservesPitch = false;
     }
-    a.volume = vol;
+    a.base = vol;
+    a.volume = vol * this.duck;
     a.playbackRate = clamp(rate, 0.5, 2.5);
     if (a.paused) a.play().catch(() => {});
   },
@@ -246,7 +270,7 @@ class Fx {
     if (this.a.length < 160) this.a.push({ t: 0, life: 0.9, ...o });
   }
   text(s, x, y, o = {}) {
-    this.add({ k: 'text', s, x, y, size: 46, col: '#ffe01b', rot: (Math.random() - 0.5) * 0.3, ...o });
+    this.add({ k: 'text', s, x, y, size: 46, life: 1.25, col: '#ffe01b', rot: (Math.random() - 0.5) * 0.3, ...o });
   }
   puff(x, y, n = 6, col = '#fff') {
     for (let i = 0; i < n; i++) {

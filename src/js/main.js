@@ -140,7 +140,7 @@ const COVERS = [
     c.restore();
     c.save();
     c.translate(132, 0);
-    sitter(c, 'ghee', { lean: -0.12, sq: 0.4, hip: -24, face: { eyes: 'happy', mouth: 'smile', look: -1 } });
+    sitter(c, 'saif', { lean: -0.12, sq: 0.4, hip: -24, face: { eyes: 'happy', mouth: 'smile', look: -1 } });
     c.restore();
     c.save();
     c.translate(0, -14);
@@ -378,7 +378,7 @@ function paintSetup() {
         ];
   pick(
     $('s-m'),
-    [...here, ['online', 'Alag laptop', 'online, 4 tak']],
+    opt.n === 1 ? here : [...here, ['online', 'Alag laptop', 'online, 4 tak']], // alone, there is nobody to connect to
     opt.real,
     (v) => {
       opt.mode = v;
@@ -798,12 +798,19 @@ function frame(now) {
       fit();
     }
   }
+  Snd.level(dt);
   ctx.setTransform(stage.k, 0, 0, stage.k, 0, 0);
   if (scene === 'play') game.draw(ctx);
   else if (scene === 'over') {
     winT += dt;
     drawWin(ctx, winT);
   } else ctx.drawImage(wall(), 0, 0);
+  if (Snd.talking && LINES[Snd.said] && (scene === 'play' || scene === 'over'))
+    caption(ctx, LINES[Snd.said], W / 2, game && G.id === 'adjust' ? 612 : 668, {
+      align: 'center',
+      size: 27,
+      fill: '#fff',
+    });
   requestAnimationFrame(frame);
 }
 // Load pictures and fonts, draw the covers, show the menu. If a file is missing the game still starts without it.
@@ -821,7 +828,20 @@ async function boot() {
     b.onclick = () => setup(i);
     $('rack').append(b);
   });
-  Snd.preload(['boing', 'whoosh', 'hit', 'thud', 'tick', 'go', 'time', 'slap', 'coins', 'page', 'horn']);
+  Snd.preload([
+    'boing',
+    'whoosh',
+    'hit',
+    'thud',
+    'tick',
+    'go',
+    'time',
+    'slap',
+    'coins',
+    'page',
+    'horn',
+    ...Object.keys(LINES),
+  ]);
   menu();
   requestAnimationFrame(frame);
   // opened from a friend's link, like https://.../#ABCD
