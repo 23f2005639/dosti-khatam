@@ -5,64 +5,60 @@ Read this once, then open the files in the order of the table. No framework. The
 ## The big picture
 
 ```
-index.html   the page: one <canvas> for the game, plus normal HTML for menus
-   main.js   decides what is on screen, reads keys/mouse/touch, runs the clock
+index.html   the page: one <canvas> for the overlay, one for the 3D, plus normal HTML for menus
+   main.js   decides what is on screen, the back button, runs the clock
       |
-      |-- PanelGame  (panels.js)               split screen shell
-      |      '-- PairSim (pair.js)             one per player
-      |-- FpsGame    (fps.js)                  3D Holi shooter, its own input and bots
+      |-- FpsGame    (fps.js)                  3D Holi shooter: its own input (keys, mouse, thumbs, gyro) and bots
       |
       '-- Net (net.js)                         online rooms, through server/server.mjs
-core.js, people.js                             drawing, sound, characters: used by all
+core.js, people.js                             drawing, sound, settings, the 2D characters
 ```
 
 | File | What it does |
 |---|---|
-| `core.js` | Small tools: maths, repeatable random numbers, ink-style drawing, sound, comic effects |
-| `people.js` | Every character, drawn from a table of settings (`WHO`) |
-| `panels.js` | The 60-second clock, split screen, and online replays for Pair Chhuo |
-| `pair.js` | Pair Chhuo |
+| `core.js` | Small tools: maths, repeatable random numbers, ink-style drawing, sound, settings kept on the device, name cleaning |
+| `people.js` | The 2D characters on the menu and results pages, drawn from a table of settings (`WHO`) |
 | `campus.js` | The real Takshashila campus map, made by `campus.py` from OpenStreetMap |
-| `fps.js` | Hostel vs Day Scholar: the arena, bodies and rays, bots, 3D looks, rules, network and the overlay |
+| `fps.js` | The game: the arena, bodies and rays, bots, 3D looks, rules, network, touch buttons and the overlay |
 | `net.js` | Online rooms |
 | `server/server.mjs` | The website and the room server on Azure |
-| `main.js` | Menus, input, turns, results and the main loop |
+| `main.js` | Menus, the back button, results and the main loop |
 
 ## Five ideas that explain most of it
 
 1. **One page size.** Everything is drawn on a 1280 x 720 page. `fit()` stretches it to the real screen. Only the shooter's
    3D picture (`#gl`) goes past it, to fill wide phones; its overlay stays on the page.
-2. **Rules and drawing are separate.** `PairSim` knows nothing about the screen. That lets a test play hundreds of rounds in seconds.
+2. **Rules and drawing are separate.** `step()` moves the match, `draw()` only shows it. That lets a test play a whole bot
+   match in seconds.
 3. **Fixed steps.** The rules always move 1/120 of a second at a time. A slow laptop draws fewer pictures, but plays the same game.
-4. **Seeds.** `rng(seed)` gives the same "random" numbers for the same seed, so players taking turns get the same course.
-5. **Every game has the same methods.** `step`, `draw`, `key`, `done`, `results`. `main.js` never needs to know which game is running.
+4. **The game reads its own input.** `FpsGame.listen()` turns keys, the mouse, thumbs and the gyro into `game.input` and
+   `look()`; `stop()` removes every listener again.
+5. **Back is one function.** The ← button, `Esc` and the phone's back button all call `goBack()` in `main.js`. Away from the
+   menu the page keeps one extra history entry, so the phone's back lands on it instead of leaving the site.
 
 ## What happens when you press a key
 
-`keydown` in `main.js` -> `keyFor()` finds the player and button -> `game.key(player, button, true)` -> the rules change
--> the next `step()` moves things -> `draw()` shows it.
+`keydown` in `fps.js` -> `game.input` -> the next `step()` moves your fighter -> `draw()` shows it.
 
 ## How online play works
 
 Every phone and laptop talks only to our server, which passes messages between P1 (the host) and the friends. A room is
 just a mailbox in the server's memory; the host's browser runs the match.
 
-- **Pair Chhuo:** players never touch each other, so each laptop plays its own panel with no delay and sends a log of its
-  buttons. The others replay that log with the same seed and get the same result, about 0.1 s later.
-- **Hostel vs Day Scholar:** everyone moves their own body and judges their own shots, and sends their position 20 times a
-  second (straight to everyone, through the server). P1's browser runs the bots, josh, KOs, powers and the clock, and sends
-  that 20 times a second. A friend who leaves is replaced by a bot.
+Everyone moves their own body and judges their own shots, and sends their position 20 times a second (straight to
+everyone, through the server). P1's browser runs the bots, josh, KOs, powers and the clock, and sends that 20 times a
+second. A friend who leaves is replaced by a bot. Names: each friend sends theirs to the host, the host sends everyone the
+list, and the start message carries it; every device cleans a name (`cleanName` in `core.js`) before showing it.
 
-All of them need the same code on every device. `build.py` gives each build a fingerprint, and the room refuses a different one.
+Everyone needs the same code on every device. `build.py` gives each build a fingerprint, and the room refuses a different one.
 
 ## Common changes
 
 | I want to... | Change |
 |---|---|
-| make rounds longer | `ROUND_SECS` in `panels.js` |
 | make the shooter slower or faster | `FP` in `fps.js` (`BODY`, `HEAD`, `GOAL`, `TIME`), then `npm run fps` |
 | make the bots easier | `BOT` in `fps.js` (reaction time, turn speed, aim wobble) |
 | change a power | `HERO` in `fps.js`, and `BUS` for the 8:10 bus |
 | move cover around the arena | `campus()` in `fps.js`: every solid thing is one box |
-| be kinder about timing in Pair Chhuo | `OKAY` and `PERFECT` in `pair.js` |
-| add a character | a line in `WHO` in `people.js` |
+| move the touch buttons for everyone | `BTN0` in `fps.js` (each phone can still move its own) |
+| make the gyro turn more or less | `GYRO` in `fps.js` |

@@ -28,9 +28,7 @@ for (const [n, t, o] of [
     n,
     'menu in',
     Date.now() - t0,
-    'ms; pictures',
-    await p.evaluate(() => Object.keys(IMG).length + '/' + IMAGES.length),
-    'fonts',
+    'ms; fonts',
     await p.evaluate(() => [...document.fonts].map((f) => f.status).join()),
   );
   await p.waitForTimeout(300);
@@ -56,8 +54,8 @@ for (const [n, t, o] of [
   });
   const real = snd.filter((x) => !x.startsWith('slow'));
   console.log('  sounds that fail to decode:', real.length ? real.join() : 'none');
-  for (const [i, g] of ['fps', 'pair'].entries()) {
-    await p.locator('.comic').nth(i).click();
+  for (const g of ['fps']) {
+    await p.locator('.comic').click();
     await p.click('#go');
     await p.waitForTimeout(3000);
     for (const k of ['KeyA', 'ArrowRight', 'KeyL', 'KeyD']) {

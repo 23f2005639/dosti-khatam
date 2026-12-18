@@ -1,36 +1,25 @@
-// Screenshots of every Dosti Khatam screen, opened by file:// exactly like a double-click.
+// Screenshots of every Hostel vs Day Scholar screen, opened by file:// exactly like a double-click.
 import { open, ok, SHOTS } from './common.mjs';
 const { b, p, errs } = await open();
 const shot = (n) => p.screenshot({ path: `${SHOTS}${n}.png` });
-const ff = (s, bot) =>
-  p.evaluate(
-    ([s, bot]) => {
-      paused = false;
-      show(null);
-      for (let i = 0; i < s * 120 && game && !game.done; i++) {
-        if (bot && game.p)
-          for (const q of game.p) {
-            const m = q.sim;
-            const g = m.g.find((g) => g.st === 'come' && g.id !== 'kid' && Math.abs(g.hit - m.t) < 0.03 * (1 + q.id));
-            if (g) m.press(g.side);
-          }
-        game.step(1 / 120);
-      }
-    },
-    [s, bot],
-  );
+const ff = (s) =>
+  p.evaluate((s) => {
+    paused = false;
+    show(null);
+    for (let i = 0; i < s * 120 && game && !game.done; i++) game.step(1 / 120);
+  }, s);
 await p.waitForTimeout(400);
 await shot('0-menu');
-for (const [i, g] of ['fps', 'pair'].entries()) {
-  await p.locator('.comic').nth(i).click();
+for (const g of ['fps']) {
+  await p.locator('.comic').click();
   await p.waitForTimeout(150);
   await shot(`${g}-1-setup`);
   await p.click('#go');
-  await ff(1, true);
+  await ff(1);
   await p.waitForTimeout(60);
   await shot(`${g}-2-ready`);
   for (const [k, s] of [3.2, 8, 13, 22].entries()) {
-    await ff(s, true);
+    await ff(s);
     await p.waitForTimeout(50);
     await shot(`${g}-${3 + k}-play`);
   }

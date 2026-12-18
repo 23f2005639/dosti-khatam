@@ -1,45 +1,24 @@
-// Menu, setup, turns, results, input and the frame loop.
-// Reading order: GAMES, then screens (menu, setup, start, play, finish), then input, then the online room, then the loop.
+// Menu, setup, results, the back button and the frame loop.
+// Reading order: screens (menu, setup, start, play, finish), then the back button, then the online room, then the loop.
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'),
   ctx = cv.getContext('2d'),
   stage = $('stage');
-// The two games as the menu knows them. `how` is the text on the setup page (the shooter writes its own).
-const GAMES = [
-  {
-    id: 'fps', // fps.js: a 3D first-person Holi fight, 1v1 or 2v2, with bots or online
-    name: 'Hostel vs Day Scholar',
-    bgm: 'bgm-fps',
-  },
-  {
-    id: 'pair',
-    name: 'Pair Chhuo',
-    bgm: 'bgm-pair',
-    how: 'Rishtedaar ke pair rangoli pe aayein, tab us side ka button dabao. Late hue toh takkar. Bacchon ke pair mat chhuna!',
-    together: 'Split screen',
-    turnWord: '60 second. Sabse zyada shagun jeetega.',
-  },
-];
 // All the state of the app.
-//   scene   load | menu | setup | turn | play | over | lobby
-//   game    the running game object, only while scene is play
-//   G       the chosen entry of GAMES
-//   opt     what was picked on the setup page; opt.real is the mode really used, since some choices do not fit every game
-//   turn    whose turn it is, when playing one by one
+//   scene   load | menu | setup | arrange | play | over | lobby
+//   game    the running match (fps.js), only while scene is play
+//   opt     what was picked on the setup page
 let scene = 'load',
   game = null,
-  G = null,
-  opt = { n: 2, mode: 'together', ctl: 'keys', fmode: 1, fteam: 0, fhow: 'bots', fdiff: 1 }, // f*: the shooter's choices
-  turn = 0,
-  scores = [],
-  seed = 1,
+  opt = { mode: 1, team: 0, how: 'bots', diff: 1 }, // 1v1 or 2v2, your side, bots or online, bot sharpness
   paused = false,
   winT = 0;
+// Your name, typed on the setup page or in the room; '' means the character's own name.
+const myName = () => cleanName(store.get('name', ''));
 
 // ---------- layout ----------
 let quality = 1,
   slow = 0; // quality drops by itself on weak machines
-const qualityOf = {}; // ...for each game on its own: the 3D shooter must not blur the 2D games
 // Scale the 1280 x 720 page to the window, keeping its shape. stage.s is the scale on screen,
 // stage.k how many real pixels the canvas has for each page pixel.
 function fit() {
@@ -56,8 +35,10 @@ addEventListener('resize', fit);
 fit();
 // Phones: a tap goes full screen and sideways (browsers allow both only from a tap; either may be refused).
 // iPhones have no full screen for pages: Share > Add to Home Screen opens the game without the browser bars.
+// iPhones also ask before a page may read the gyro, and only from a tap too.
 if (IS_TOUCH)
   addEventListener('click', () => {
+    if (scene !== 'menu' && store.get('gyro', true)) window.DeviceMotionEvent?.requestPermission?.().catch(() => {});
     if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
     document.documentElement
       .requestFullscreen({ navigationUI: 'hide' })
@@ -119,9 +100,8 @@ const wall = () =>
       }
     }
   }));
-// The comic covers are drawn with the same characters as the games.
-const COVERS = [
-  (c) => {
+// The comic cover, drawn with the same characters as the menu and results pages.
+function cover(c) {
     // Holi on campus: pink hostel side against green day-scholar side
     c.fillStyle = TEAM[0].col;
     c.fillRect(0, 0, 336, 448);
@@ -159,42 +139,8 @@ const COVERS = [
     S(c, burst(58, 32), '#ffe01b', 4, 0);
     txt(c, 'RANG!', 0, 12, 30, { fill: '#e8262c', ink: '#fff' });
     c.restore();
-  },
-  (c) => {
-    // headbutt
-    c.drawImage(PairSim.hall(624), 162, 60, 336, 448, 0, -8, 336, 448);
-    c.fillStyle = '#d3173f';
-    c.fillRect(0, 366, 336, 90);
-    L(
-      c,
-      path((p) => {
-        p.moveTo(0, 366);
-        p.lineTo(336, 366);
-      }),
-      5,
-    );
-    c.save();
-    c.translate(250, 420);
-    c.scale(1, 1);
-    walker(c, 'fufa', -1, { still: true, tilt: 0.2, face: { eyes: 'wide', mouth: 'yell', red: 0.7 } });
-    c.restore();
-    c.save();
-    c.translate(92, 424);
-    hero(c, 1, 0.72, { face: { eyes: 'shut', mouth: 'smile' } });
-    c.restore();
-    c.save();
-    c.translate(202, 268);
-    c.rotate(-0.15);
-    S(c, burst(64, 36), '#ffe01b', 4, 0);
-    txt(c, 'DHAK!', 0, 12, 32, { fill: '#e8262c', ink: '#fff' });
-    c.restore();
-  },
-];
-const TITLES = [
-  ['HOSTEL vs', 'DAY SCHOLAR'],
-  ['PAIR', 'CHHUO'],
-];
-function coverCanvas(i, w) {
+}
+function coverCanvas(w) {
   const k = document.createElement('canvas');
   const r = (w / 336) * 2;
   k.width = 336 * r;
@@ -202,10 +148,9 @@ function coverCanvas(i, w) {
   const c = k.getContext('2d');
   c.scale(r, r);
   c.lineJoin = 'round';
-  COVERS[i](c);
-  const [a, b] = TITLES[i];
-  txt(c, a, 14, 58, 52, { align: 'left', fill: '#ffe01b', stroke: 12 });
-  txt(c, b, 14, 104, i === 0 ? 44 : 56, { align: 'left', fill: '#fff', stroke: 12 });
+  cover(c);
+  txt(c, 'HOSTEL vs', 14, 58, 52, { align: 'left', fill: '#ffe01b', stroke: 12 });
+  txt(c, 'DAY SCHOLAR', 14, 104, 44, { align: 'left', fill: '#fff', stroke: 12 });
   c.fillStyle = '#e8262c';
   c.fillRect(0, 416, 336, 32);
   L(
@@ -216,7 +161,7 @@ function coverCanvas(i, w) {
     }),
     4,
   );
-  txt(c, ['3D · 1v1 ya 2v2 · bots ya online', 'Split screen ya baari-baari'][i], 12, 439, 19, {
+  txt(c, '3D · 1v1 ya 2v2 · bots ya online', 12, 439, 19, {
     align: 'left',
     font: '"Baloo 2"',
     weight: 800,
@@ -231,7 +176,9 @@ function coverCanvas(i, w) {
 function show(id) {
   for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id;
   $('b-pause').hidden = scene !== 'play';
+  $('b-back').hidden = scene === 'play' || id === 'menu';
   stage.classList.toggle('inmenu', scene !== 'play');
+  deeper();
 }
 // A host who goes back to the menu keeps the room open; a guest leaves it.
 function menu() {
@@ -247,18 +194,19 @@ function menu() {
   Snd.hush();
   Snd.bgm('bgm-menu', 0.3);
   show('menu');
-  $('rack').children[G ? GAMES.indexOf(G) : 0].focus({ preventScroll: true });
+  shallower();
+  $('rack').firstChild?.focus({ preventScroll: true });
 }
-function setup(i) {
-  G = GAMES[i];
+function setup() {
   Snd.play('page', 0.8);
   scene = 'setup';
-  $('bigcover').replaceChildren(coverCanvas(i, 432));
+  $('bigcover').replaceChildren(coverCanvas(432));
+  $('s-nm').value = store.get('name', '');
   paintSetup();
   show('setup');
   $('go').focus({ preventScroll: true });
 }
-const keyTag = (p, s) => `<kbd style="background:${PCOL[p]}">${s}</kbd>`;
+const keyTag = (s) => `<kbd style="background:${PCOL[0]}">${s}</kbd>`;
 // A row of choice buttons, rebuilt after every click. Each item is [value, text, small text, disabled].
 function pick(el, list, cur, set, repaint) {
   el.replaceChildren(
@@ -284,278 +232,134 @@ function pick(el, list, cur, set, repaint) {
     }),
   );
 }
-const pickCtl = (el, repaint) =>
-  pick(
-    el,
-    [
-      ['keys', 'Keyboard'],
-      ['mouse', 'Mouse'],
-    ],
-    opt.ctl,
-    (v) => {
-      opt.ctl = v;
-    },
-    repaint,
-  );
-// Redraw the setup page from opt: only modes and controls that make sense for this game stay clickable.
+// The setup page: 1v1 or 2v2, your side, bots or online, how sharp the bots are, and on a phone the gyro and buttons.
 function paintSetup() {
-  $('f-d').hidden = G.id !== 'fps';
-  if (G.id === 'fps') return paintFps();
-  legend('f-n', 'Kitne players?');
-  legend('f-c', 'P1 ka control?');
-  const tooMany = opt.n > 2,
-    mode = tooMany ? 'turns' : opt.mode;
-  opt.real = opt.mode === 'online' ? 'online' : opt.n === 1 ? 'turns' : mode;
-  $('s-name').textContent = G.name;
-  $('s-how').textContent = G.how;
-  pick(
-    $('s-n'),
-    [1, 2, 3, 4].map((n) => [n, String(n)]),
-    opt.n,
-    (v) => {
-      opt.n = v;
-    },
-    paintSetup,
-  );
-  $('f-n').hidden = opt.real === 'online';
-  pickCtl($('s-c'), paintSetup);
-  $('f-c').hidden = IS_TOUCH || opt.real === 'online'; // online, everyone picks their own in the room
-  const here =
-    opt.n === 1
-      ? [['turns', 'Akele', 'apna record todo']]
-      : [
-          ['together', 'Split screen', 'sirf 2 players', tooMany],
-          ['turns', 'Baari-baari', 'ek ke baad ek'],
-        ];
-  pick(
-    $('s-m'),
-    opt.n === 1 ? here : [...here, ['online', 'Alag laptop', 'online, 4 tak']], // alone, there is nobody to connect to
-    opt.real,
-    (v) => {
-      opt.mode = v;
-    },
-    paintSetup,
-  );
-  let k = '';
-  if (opt.real === 'turns') k = `Buttons: ${keyTag(0, 'A')} ${keyTag(0, 'D')} ya ${keyTag(0, '←')} ${keyTag(0, '→')}`;
-  else k = `P1 ${keyTag(0, 'A')} ${keyTag(0, 'D')} &nbsp; P2 ${keyTag(1, '←')} ${keyTag(1, '→')}`;
-  if (opt.ctl === 'mouse') {
-    const m = `P1 ${keyTag(0, 'left / right click')}`;
-    k = opt.real === 'turns' ? m.slice(3) : [m, ...k.split(' &nbsp; ').slice(1)].join(' &nbsp; ');
-  }
-  if (opt.real === 'online') k = 'Dost apne laptop se judega. Agle screen pe room ka code milega.';
-  $('s-keys').innerHTML = IS_TOUCH && opt.real !== 'online' ? 'Screen ke apne hisse ko dabao.' : k;
-  $('go').textContent = opt.real === 'online' ? 'Room banao' : 'Shuru karo';
-}
-const legend = (id, s) => ($(id).querySelector('legend').textContent = s);
-// The shooter's page: 1v1 or 2v2, your side, bots or online, and how sharp the bots are.
-function paintFps() {
-  const side = TEAM[opt.fteam],
-    hero = HERO[side.hero];
-  opt.real = opt.fhow === 'online' ? 'online' : 'bots';
-  $('s-name').textContent = G.name;
-  $('s-how').textContent = `Takshashila mein Holi: jeetne wali team ko Indian Coffee House ki khidki wali table. E: ${hero.e.name}. Q: ${hero.q.name}.`;
-  legend('f-n', 'Match');
-  pick($('s-n'), [[1, '1 vs 1'], [2, '2 vs 2']], opt.fmode, (v) => (opt.fmode = v), paintSetup);
-  legend('f-c', 'Tumhari team');
-  pick($('s-c'), [[0, 'Mridul', 'hosteller'], [1, 'Shreyas', 'day scholar']], opt.fteam, (v) => (opt.fteam = v), paintSetup);
-  $('f-n').hidden = $('f-c').hidden = false;
+  const online = opt.how === 'online';
+  $('s-nm').placeholder = TEAM[opt.team].names[0];
+  pick($('s-n'), [[1, '1 vs 1'], [2, '2 vs 2']], opt.mode, (v) => (opt.mode = v), paintSetup);
+  pick($('s-c'), [[0, 'Mridul', 'hosteller'], [1, 'Shreyas', 'day scholar']], opt.team, (v) => (opt.team = v), paintSetup);
   pick(
     $('s-m'),
     [
       ['bots', 'Bots ke saath', 'akele bhi'],
       ['online', 'Online', 'dost ke phone/laptop se'],
     ],
-    opt.fhow,
-    (v) => (opt.fhow = v),
+    opt.how,
+    (v) => (opt.how = v),
     paintSetup,
   );
-  pick($('s-d'), BOT.map((b, i) => [i, b.name]), opt.fdiff, (v) => (opt.fdiff = v), paintSetup);
-  $('s-keys').innerHTML =
-    opt.real === 'online'
-      ? 'Agle screen pe room ka code milega. Khaali jagah bots bharenge.'
-      : IS_TOUCH
-        ? 'Baayan angootha chalao, daayan angootha se nishana. Dushman nishane pe ho toh pichkari khud chalti hai.'
-        : `${keyTag(0, 'WASD')} chalo · mouse nishana · click squirt · ${keyTag(0, 'Space')} ${keyTag(0, 'R')} ${keyTag(0, 'E')} ${keyTag(0, 'Q')}`;
-  $('go').textContent = opt.real === 'online' ? 'Room banao' : 'Shuru karo';
+  pick($('s-d'), BOT.map((b, i) => [i, b.name]), opt.diff, (v) => (opt.diff = v), paintSetup);
+  $('f-g').hidden = !IS_TOUCH;
+  pick($('s-g'), [[true, 'Gyro on', 'phone ghumao'], [false, 'Gyro off']], store.get('gyro', true), (v) => store.set('gyro', v), paintSetup);
+  $('s-keys').innerHTML = online
+    ? 'Room ka code agle screen pe. Khaali jagah bots lenge.'
+    : IS_TOUCH
+      ? 'Dushman nishane pe aaye toh pichkari khud chalti hai.'
+      : `${keyTag('WASD')} chalo · mouse nishana · click squirt · ${keyTag('Space')} ${keyTag('R')} ${keyTag('E')} ${keyTag('Q')}`;
+  $('go').textContent = online ? 'Room banao' : 'Shuru karo';
 }
-// The big red button. One seed per match, so every turn gets the same course.
+// Your name, from either box: kept on this device, and sent to the host when you are in a friend's room.
+for (const id of ['s-nm', 'l-nm'])
+  $(id).oninput = (e) => {
+    store.set('name', cleanName(e.target.value));
+    if (Net.role === 'guest') Net.conns[0]?.send({ k: 'name', v: myName() });
+    else if (Net.role === 'host') Net.roster();
+  };
+// The arrange page: the touch buttons over an empty field, dragged with a finger.
+function arrange() {
+  scene = 'arrange';
+  show('arrange');
+}
+function leaveArrange(keep) {
+  keep ? Arrange.save() : Arrange.load();
+  scene = 'setup';
+  show('setup');
+}
+// The big red button.
 function start() {
-  if (opt.real === 'online') return Net.role === 'host' ? openLobby() : (Net.host(), openLobby());
+  if (opt.how === 'online') return Net.role === 'host' ? openLobby() : (Net.host(), openLobby());
   if (Net.role) Net.leave();
-  seed = (Math.random() * 1e9) | 0;
-  turn = 0;
-  scores = [];
-  opt.real === 'turns' && opt.n > 1 ? askTurn() : begin();
+  play(null);
 }
-function askTurn() {
-  game = null;
-  scene = 'turn';
-  $('t-name').textContent = `P${turn + 1} ki baari`;
-  $('t-name').style.color = PCOL[turn];
-  const top = [...scores].sort((a, b) => b.score - a.score)[0];
-  $('t-text').textContent = top ? `Abhi tak sabse aage: P${top.player + 1}, ${top.label}` : G.turnWord;
-  show('turn');
-  Snd.hush();
-  const b = $('t-go');
-  b.disabled = true;
-  setTimeout(() => {
-    b.disabled = false;
-    b.focus({ preventScroll: true });
-  }, 500); // so a mashed key does not skip the card
-}
-function begin() {
-  const players = opt.real === 'turns' ? [turn] : Array.from({ length: opt.n }, (_, i) => i);
-  play({ players, seed, survival: opt.real === 'turns' });
-}
-function playOnline(i) {
-  G = GAMES[i];
-  opt.real = 'online';
-  play({ players: Array.from({ length: Net.n }, (_, j) => j), seed: Net.seed, survival: false, me: Net.you });
-}
-// The one place where a game begins: alone, together, in turns or online. Every game class has the same methods:
-// step(dt), draw(c), key(player, button, down), at(x), side(player, x), done and results().
-function play(o) {
+// The one place where a match begins, with bots or online. me: our player number online, null with bots.
+function play(me) {
   game?.stop?.();
-  quality = qualityOf[G.id] ?? 1;
-  fit();
-  game = G.id === 'fps' ? new FpsGame({ ...o, fps: Net.playing ? Net.opts : null }) : new PairGame(o);
-  held.clear();
-  touches.clear();
+  game = new FpsGame({ me, fps: Net.playing ? Net.opts : { ...opt, names: [myName()] } });
   acc = 0;
   Snd.hush();
   scene = 'play';
   paused = false;
   show(null);
   document.activeElement?.blur();
-  Snd.bgm(G.bgm, 0.32);
+  Snd.bgm('bgm-fps', 0.32);
 }
-// A game ended: hand over to the next player, or show the results page.
+// A match ended: show the results page.
 function finish() {
   const r = game.results();
   game.stop?.();
   Snd.hush();
-  if (opt.real === 'turns') {
-    scores.push(...r);
-    if (++turn < opt.n) return askTurn();
-    scores.sort((a, b) => b.score - a.score);
-  } else scores = r;
   scene = 'over';
   winT = 0;
-  const top = scores[0],
-    tie = scores.length > 1 && scores[1].score === top.score;
-  const nm = (s) => (s.player === null || s.player === undefined ? s.name : `P${s.player + 1}`);
-  $('o-title').textContent =
-    r.title || (scores.length === 1 ? top.label : tie ? 'Barabar! Dosti bach gayi' : `${nm(top)} jeet gaya!`);
+  $('o-title').textContent = r.title;
   $('o-list').replaceChildren(
-    ...scores.map((s) => {
+    ...r.map((s) => {
       const li = document.createElement('li');
-      li.style.background = s.col || (s.player === null || s.player === undefined ? '#8d88a6' : PCOL[s.player]);
+      li.style.background = s.col;
       const a = document.createElement('span'),
         b = document.createElement('span');
-      a.textContent = s.col ? s.name : nm(s);
+      a.textContent = s.name;
       b.textContent = s.label;
       li.append(a, b);
       return li;
     }),
   );
-  $('o-best').textContent = best(top);
   const guest = Net.role === 'guest';
   $('again').hidden = guest;
-  $('o-menu').textContent = guest ? 'Room chhodo' : 'Dusra game';
-  if (guest) $('o-best').textContent = 'Host agla game shuru karega, ruko.';
+  $('o-menu').textContent = guest ? 'Room chhodo' : 'Menu';
+  $('o-best').textContent = guest ? 'Host agla game shuru karega, ruko.' : '';
   show('over');
   $(guest ? 'o-menu' : 'again').focus({ preventScroll: true });
   Snd.bgm('bgm-win', 0.4);
   Snd.say('money-follows-my-brother');
   game = null;
 }
-function best(top) {
-  // best score on this computer
-  if (opt.real === 'online' || G.id === 'fps') return '';
-  try {
-    const k = `dk-${G.id}`,
-      old = JSON.parse(localStorage.getItem(k) || 'null');
-    if (!old || top.score > old.score) {
-      localStorage.setItem(k, JSON.stringify({ score: top.score, label: top.label }));
-      return old ? `Naya record! Pehle: ${old.label}` : '';
-    }
-    return `Record: ${old.label}`;
-  } catch {
-    return '';
-  }
-}
 
-// ---------- input ----------
-// Keys and fingers that are down now, and which [player, button] each belongs to. Remembering this means
-// letting go always releases the right button, even if the screen has changed meanwhile.
-const held = new Map(),
-  touches = new Map();
-const alone = () =>
-  game.me !== null && game.me !== undefined ? game.me : game.players.length === 1 ? game.players[0] : null; // the only person at this laptop, if so
-function keyFor(code) {
-  // -> [player, button]
-  if (game.own) return null;
-  const one = alone();
-  const a = { KeyA: 0, KeyD: 1 }[code],
-    b = { ArrowLeft: 0, ArrowRight: 1 }[code];
-  if (a !== undefined) return [one ?? game.players[0], a];
-  if (b !== undefined) return [one ?? game.players[1], b];
-  return null;
+// ---------- back ----------
+// One step back: the ← button, Esc, and the phone's own back button all come here.
+function goBack() {
+  if (scene === 'play') pause($('pause').hidden);
+  else if (scene === 'lobby') quitRoom();
+  else if (scene === 'arrange') leaveArrange(false);
+  else if (scene !== 'menu' || !$('cred').hidden) menu();
 }
-addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') {
-    if (scene === 'play') pause(game.own || $('pause').hidden); // in the shooter Esc frees the mouse: only pause
-    else if (scene === 'lobby') quitRoom();
-    else if (scene === 'setup' || !$('cred').hidden) menu();
-    return;
+// The phone's back button (and the browser's) would leave the site. So away from the menu there is always one
+// extra page in the history: going back lands on the one before it, and that runs goBack() instead.
+let popOwn = false; // the next popstate is our own history.back() from menu(), not the player
+const inside = () => !!history.state?.hvd;
+function deeper() {
+  if ((scene !== 'menu' || !$('cred').hidden) && !inside()) history.pushState({ hvd: 1 }, '');
+}
+function shallower() {
+  if (inside()) {
+    popOwn = true;
+    history.back();
   }
-  if (scene !== 'play' || paused) return;
-  const k = keyFor(e.code);
-  if (!k) return;
-  e.preventDefault();
-  if (e.repeat || held.has(e.code)) return;
-  held.set(e.code, k);
-  game.key(k[0], k[1], true);
-});
-addEventListener('keyup', (e) => {
-  const k = held.get(e.code);
-  if (!k) return;
-  held.delete(e.code);
-  if (game) game.key(k[0], k[1], false);
-});
-// Release everything. Needed when the window loses focus, because the key-up event then never arrives.
-function letGo() {
-  for (const k of [...held.values(), ...touches.values()]) if (game) game.key(k[0], k[1], false);
-  held.clear();
-  touches.clear();
 }
-const stageX = (e) => (e.clientX - cv.getBoundingClientRect().left) / stage.s;
-function whose(e, x) {
-  // the mouse is always P1's, and only if chosen; a finger belongs to the part of the screen it touches
-  if (scene !== 'play' || paused || game.own || (e.pointerType === 'mouse' && opt.ctl !== 'mouse')) return null;
-  return alone() ?? (e.pointerType === 'mouse' ? game.players[0] : game.at(x));
-}
-cv.addEventListener('pointerdown', (e) => {
-  const x = stageX(e),
-    p = whose(e, x);
-  if (p === null) return;
-  const k = [p, game.side(p, x)];
-  touches.set(e.pointerId, k);
-  game.key(k[0], k[1], true);
+addEventListener('popstate', () => {
+  if (popOwn) popOwn = false;
+  else goBack();
+  if (!Net.role && location.hash) history.replaceState(history.state, '', location.pathname + location.search); // a room code is only for joining
+  deeper();
 });
-for (const t of ['pointerup', 'pointercancel'])
-  addEventListener(t, (e) => {
-    const k = touches.get(e.pointerId);
-    if (!k) return;
-    touches.delete(e.pointerId);
-    if (game) game.key(k[0], k[1], false);
-  });
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape') return;
+  if (scene === 'play') pause(true); // in the shooter Esc also frees the mouse: only pause
+  else goBack();
+});
 addEventListener('contextmenu', (e) => e.preventDefault());
 function pause(on) {
   if (scene !== 'play') return;
   paused = on && !Net.playing;
-  letGo();
   show(on ? 'pause' : null); // an online game cannot wait for one player
   $('p-text').textContent = Net.playing ? 'Online game rukta nahi, dost khel rahe hain!' : 'Game ruka hua hai.';
   $('quit').textContent = Net.playing ? 'Game chhodo' : 'Menu';
@@ -568,7 +372,7 @@ function pause(on) {
   }
 }
 // You switched to another window: pause, unless friends are still playing online.
-const away = () => (Net.playing ? letGo() : pause(true));
+const away = () => Net.playing || pause(true);
 addEventListener('blur', away);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -579,13 +383,11 @@ document.addEventListener('visibilitychange', () => {
 
 $('go').onclick = start;
 $('back').onclick = menu;
-$('t-go').onclick = begin;
-$('again').onclick = () =>
-  Net.role === 'host' && opt.real === 'online'
-    ? Net.conns.length
-      ? Net.startGame(GAMES.indexOf(G))
-      : openLobby()
-    : start();
+$('b-back').onclick = goBack;
+$('s-btn').onclick = arrange;
+$('a-ok').onclick = () => leaveArrange(true);
+$('a-reset').onclick = () => Arrange.reset();
+$('again').onclick = () => (Net.role === 'host' ? (Net.conns.length ? Net.startGame() : openLobby()) : start());
 $('o-menu').onclick = menu;
 $('resume').onclick = () => pause(false);
 $('quit').onclick = menu;
@@ -595,6 +397,14 @@ $('credits').onclick = () => {
   $('c-ok').focus({ preventScroll: true });
 };
 $('c-ok').onclick = menu;
+// Dragging buttons on the arrange page, in page pixels.
+const pagePt = (e) => {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) / stage.s, (e.clientY - r.top) / stage.s];
+};
+cv.addEventListener('pointerdown', (e) => scene === 'arrange' && Arrange.down(...pagePt(e)));
+addEventListener('pointermove', (e) => scene === 'arrange' && Arrange.move(...pagePt(e)));
+addEventListener('pointerup', () => (Arrange.drag = null));
 $('b-mute').onclick = () => {
   Snd.mute(!Snd.muted);
   $('b-mute').classList.toggle('off', Snd.muted);
@@ -622,7 +432,7 @@ function openLobby() {
 function paintLobby() {
   const host = Net.role === 'host',
     ready = host && !Net.status;
-  $('l-title').textContent = host ? `${G.name}: room` : Net.role ? `Room ${Net.code}` : 'Dost ke room mein aao';
+  $('l-title').textContent = host ? 'Tumhara room' : Net.role ? `Room ${Net.code}` : 'Dost ke room mein aao';
   $('l-code').hidden = !ready;
   $('l-code').textContent = Net.code;
   $('l-copy').hidden = !ready || !canLink;
@@ -634,15 +444,15 @@ function paintLobby() {
         : 'Dost apne laptop pe yehi game khole, "Room join karo" dabaye aur ye code daale:'
       : 'Host se 4 akshar ka code lo.');
   $('l-form').hidden = !!Net.role;
-  $('f-lc').hidden = IS_TOUCH || !Net.role || G?.id === 'fps';
-  pickCtl($('l-c'), paintLobby);
+  if (document.activeElement !== $('l-nm')) $('l-nm').value = store.get('name', ''); // not while it is being typed in
+  const names = host ? Net.names() : Net.list;
   $('l-list').replaceChildren(
     ...((Net.role && Net.conns.some((c) => c.open)) || ready
       ? Array.from({ length: Net.n }, (_, i) => {
           const li = document.createElement('li');
           li.style.background = PCOL[i];
-          const side = G?.id === 'fps' && host ? ` · ${TEAM[i % 2 ? 1 - opt.fteam : opt.fteam].name}` : '';
-          li.textContent = `P${i + 1}${i === Net.you ? ' (tum)' : ''}${side}`;
+          const side = host ? ` · ${TEAM[i % 2 ? 1 - opt.team : opt.team].name}` : '';
+          li.textContent = `${cleanName(names[i]) || `P${i + 1}`}${i === Net.you ? ' (tum)' : ''}${side}`;
           return li;
         })
       : []),
@@ -654,7 +464,7 @@ function paintLobby() {
 }
 function quitRoom() {
   Net.leave();
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(history.state, '', location.pathname + location.search); // drop the room code, keep our back step
   menu();
 }
 $('join').onclick = () => {
@@ -662,7 +472,7 @@ $('join').onclick = () => {
   openLobby();
 };
 $('l-back').onclick = quitRoom;
-$('l-go').onclick = () => Net.startGame(GAMES.indexOf(G));
+$('l-go').onclick = () => Net.startGame();
 $('l-form').onsubmit = (e) => {
   e.preventDefault();
   const code = $('l-in').value.trim().toUpperCase();
@@ -761,7 +571,7 @@ function frame(now) {
   if (scene === 'play' && !paused) {
     slow = clamp(slow + (dt > 0.024 ? dt : -dt * 2), 0, 1);
     if (slow >= 1 && quality > 0.4) {
-      quality = qualityOf[G.id] = quality * 0.75;
+      quality *= 0.75;
       slow = 0;
       fit();
     }
@@ -769,6 +579,7 @@ function frame(now) {
   Snd.level(dt);
   ctx.setTransform(stage.k, 0, 0, stage.k, 0, 0);
   if (scene === 'play') game.draw(ctx);
+  else if (scene === 'arrange') Arrange.draw(ctx, opt.team);
   else if (scene === 'over') {
     winT += dt;
     drawWin(ctx, winT);
@@ -781,34 +592,19 @@ function frame(now) {
     });
   requestAnimationFrame(frame);
 }
-// Load pictures and fonts, draw the covers, show the menu. If a file is missing the game still starts without it.
+// Load the fonts, draw the cover, show the menu. If a file is missing the game still starts without it.
 async function boot() {
   await Promise.all([
-    loadImages(),
     document.fonts.load('40px Modak', 'Aa'),
     document.fonts.load('800 40px "Baloo 2"', 'Aaशु₹'),
   ]).catch(() => {});
-  GAMES.forEach((g, i) => {
-    const b = document.createElement('button');
-    b.className = 'comic';
-    b.setAttribute('aria-label', g.name);
-    b.append(coverCanvas(i, 336));
-    b.onclick = () => setup(i);
-    $('rack').append(b);
-  });
-  Snd.preload([
-    'boing',
-    'whoosh',
-    'thud',
-    'tick',
-    'go',
-    'time',
-    'slap',
-    'coins',
-    'page',
-    'horn',
-    ...Object.keys(LINES),
-  ]);
+  const b = document.createElement('button');
+  b.className = 'comic';
+  b.setAttribute('aria-label', 'Hostel vs Day Scholar');
+  b.append(coverCanvas(336));
+  b.onclick = setup;
+  $('rack').append(b);
+  Snd.preload(['boing', 'whoosh', 'tick', 'go', 'time', 'slap', 'page', 'horn', ...Object.keys(LINES)]);
   menu();
   requestAnimationFrame(frame);
   // opened from a friend's link, like https://.../#ABCD

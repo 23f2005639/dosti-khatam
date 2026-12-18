@@ -1323,14 +1323,74 @@ class Brain {
 }
 
 // ---------- the match ----------
-// Touch buttons, in page pixels: [kind, x, y, radius].
-const BTN = [
+// Touch buttons, in page pixels: [kind, x, y, radius]. Players can drag them elsewhere on the arrange page.
+const BTN0 = [
   ['fire', 1128, 548, 70],
   ['jump', 1218, 418, 44],
   ['q', 1012, 452, 46],
   ['e', 1004, 612, 46],
   ['reload', 1220, 650, 36],
 ];
+const BTN = BTN0.map((b) => [...b]);
+const PAD = { fire: ['SQUIRT'], jump: ['KOOD', '#2f8cff'], q: ['ULTI!', '#ff7a1a'], e: ['POWER', '#22a3a3'], reload: ['BHARO', '#8d88a6'] };
+// One touch button; ready false greys it, with a dark wedge for the part (frac) still to wait.
+function padButton(c, [kind, x, y, r], col, { ready = true, frac = 0, held = false, label = PAD[kind][0] } = {}) {
+  c.save();
+  c.globalAlpha = held ? 0.95 : 0.7;
+  S(c, ell(x, y, r), ready ? col : '#6b6480', 3, 0);
+  if (!ready) {
+    c.fillStyle = 'rgba(23,18,43,0.55)';
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+    c.fill();
+  }
+  txt(c, label, x, y + 8, kind === 'fire' ? 26 : 19, { font: '"Baloo 2"', weight: 800, stroke: 4 });
+  c.restore();
+}
+const padAt = (x, y) => BTN.find(([, bx, by, r]) => Math.hypot(x - bx, y - by) < r + 12);
+// Phone ammo sits just above the fire button, or below it when that is dragged to the top.
+const ammoAt = () => [BTN[0][1], BTN[0][2] > 170 ? BTN[0][2] - 108 : BTN[0][2] + 122];
+// The arrange page (main.js shows it from the setup page): drag buttons around; kept on this device.
+const Arrange = {
+  drag: null,
+  load() {
+    const saved = store.get('buttons', {});
+    BTN.forEach((b, i) => {
+      const p = saved?.[b[0]],
+        r = b[3];
+      [b[1], b[2]] = Array.isArray(p) && p.every(Number.isFinite) ? [clamp(p[0], r, W - r), clamp(p[1], r, H - r)] : BTN0[i].slice(1, 3);
+    });
+  },
+  save() {
+    store.set('buttons', Object.fromEntries(BTN.map(([k, x, y]) => [k, [Math.round(x), Math.round(y)]])));
+  },
+  reset() {
+    BTN.forEach((b, i) => ([b[1], b[2]] = BTN0[i].slice(1, 3)));
+  },
+  down(x, y) {
+    const b = padAt(x, y);
+    this.drag = b && { b, dx: b[1] - x, dy: b[2] - y };
+  },
+  move(x, y) {
+    const d = this.drag;
+    if (!d) return;
+    d.b[1] = clamp(x + d.dx, d.b[3], W - d.b[3]);
+    d.b[2] = clamp(y + d.dy, d.b[3], H - d.b[3]);
+  },
+  draw(c, team) {
+    c.fillStyle = '#3b3352';
+    c.fillRect(0, 0, W, H);
+    txt(c, 'yahan angootha: chalo', 200, H - 112, 22, { font: '"Baloo 2"', weight: 800, stroke: 4 });
+    S(c, box(24, H - 84, 330, 60, 12), 'rgba(255,251,233,0.35)', 3, 0); // where the josh bar sits
+    const [ax, ay] = ammoAt();
+    txt(c, `${FP.MAG} / ${FP.MAG}`, ax, ay + 44, 36, { font: '"Baloo 2"', weight: 800, stroke: 6 });
+    for (const b of BTN) padButton(c, b, PAD[b[0]][1] || TEAM[team].col, { held: this.drag?.b === b });
+  },
+};
+Arrange.load();
+// Gyro aiming: view turn per phone turn, and the turn speed (degrees a second) below which it is just hand shake.
+const GYRO = { SENS: 1.4, DEAD: 1 };
 class FpsGame {
   // Loads the models and builds the campus once; later matches reuse it.
   static load() {
@@ -1364,10 +1424,9 @@ class FpsGame {
     })();
     return FpsGame.loading;
   }
-  // fps: { mode: 1 or 2 (1v1, 2v2), team: 0 or 1 (P1's side), diff: 0..2 (bots) }. me: our player number online.
-  constructor({ me = null, fps }) {
-    const o = fps || { mode: opt.fmode, team: opt.fteam, diff: opt.fdiff };
-    this.own = true; // main.js: this game reads its own keys, mouse and fingers
+  // fps: { mode: 1 or 2 (1v1, 2v2), team: 0 or 1 (P1's side), diff: 0..2 (bots), names }. me: our player number online.
+  // names: a typed name for each player number; '' keeps the character's own name.
+  constructor({ me = null, fps: o }) {
     this.me = me;
     this.online = me !== null;
     this.host = !this.online || me === 0;
@@ -1375,7 +1434,6 @@ class FpsGame {
     this.mode = humans > 2 || o.mode === 2 ? 2 : 1;
     this.diff = clamp(o.diff | 0, 0, 2);
     o.team = clamp(o.team | 0, 0, 1); // from the network: keep it 0 or 1
-    this.players = [me ?? 0];
     const teams = this.mode === 2 ? [0, 1, 0, 1] : [0, 1];
     this.F = teams.map((team, i) => {
       const k = teams.slice(0, i).filter((t) => t === team).length,
@@ -1419,7 +1477,10 @@ class FpsGame {
     for (let p = 0; p < humans; p++) {
       const team = p % 2 === 0 ? o.team | 0 : 1 - (o.team | 0),
         f = this.F.find((f) => f.team === team && f.human === null);
-      if (f) f.human = p;
+      if (f) {
+        f.human = p;
+        f.name = cleanName(Array.isArray(o.names) ? o.names[p] : '') || f.name; // names may come from the network
+      }
     }
     this.mine = this.F.find((f) => f.human === (me ?? 0));
     Object.assign(this, { state: 'load', stT: 0, t: 0, clock: 0, score: [0, 0], winner: null, done: false });
@@ -1949,13 +2010,6 @@ class FpsGame {
       f.brain = new Brain(this, f);
     }
   }
-  key() {}
-  at() {
-    return 0;
-  }
-  side() {
-    return 0;
-  }
   results() {
     const w = this.winner ?? -1,
       list = [...this.F]
@@ -2025,7 +2079,7 @@ class FpsGame {
     this.on(window, 'pointerdown', (e) => {
       if (!live() || e.pointerType === 'mouse' || (e.target !== cv && e.target !== this.res?.canvas)) return;
       const [x, y] = pt(e),
-        b = BTN.find(([, bx, by, r]) => Math.hypot(x - bx, y - by) < r + 12);
+        b = padAt(x, y);
       let kind = b ? b[0] : x < W * 0.42 && y > 120 ? 'stick' : 'look';
       if (kind === 'stick' && [...this.touches.values()].some((t) => t.kind === 'stick')) kind = 'look';
       this.touches.set(e.pointerId, { kind, x0: x, y0: y, x, y });
@@ -2058,6 +2112,22 @@ class FpsGame {
     };
     this.on(window, 'pointerup', up);
     this.on(window, 'pointercancel', up);
+    // Gyro: turning the phone turns your view. rotationRate is in degrees a second around the phone's own axes, alpha
+    // around x and beta around y (the spec's naming; MDN still describes an older one). Held sideways, x points up (yaw)
+    // and y sideways (pitch); both flip when the phone is turned the other way round.
+    if (!store.get('gyro', true)) return;
+    let t0 = 0;
+    this.on(window, 'devicemotion', (e) => {
+      const r = e.rotationRate,
+        dt = t0 ? Math.min(0.1, (e.timeStamp - t0) / 1000) : 0;
+      t0 = e.timeStamp;
+      if (!r || !dt || !live()) return;
+      const a = screen.orientation?.angle ?? window.orientation ?? 90,
+        s = a === 270 || a === -90 ? -1 : 1,
+        k = (Math.PI / 180) * dt * GYRO.SENS,
+        still = (v) => (Math.abs(v || 0) < GYRO.DEAD ? 0 : v); // a phone lying still still reads a little
+      this.look(-s * still(r.alpha) * k, s * still(r.beta) * k);
+    });
   }
   look(dx, dy) {
     const f = this.mine;
@@ -2291,8 +2361,7 @@ class FpsGame {
     bold(`${f.name} · ${mine.name}`, x + 322, y + 22, 16, { align: 'right', stroke: 0, fill: '#6b6480' });
     if (f.heal > 0) bold('+ Maggi', x + 165, y + 47, 20, { stroke: 4, fill: '#ffe01b' });
     // ammo: near the fire button on a phone, bottom right on a computer
-    const ax = IS_TOUCH ? 1128 : W - 190,
-      ay = IS_TOUCH ? 440 : H - 84;
+    const [ax, ay] = IS_TOUCH ? ammoAt() : [W - 190, H - 84];
     if (!IS_TOUCH) S(c, box(ax, ay, 166, 60, 12), '#fffbe9', 3, 0);
     if (f.reload > 0) {
       bold('bhar rahe...', ax + (IS_TOUCH ? 0 : 83), ay + 40, 24, { stroke: IS_TOUCH ? 5 : 0, fill: IS_TOUCH ? '#fff' : '#2f6fb5' });
@@ -2318,23 +2387,12 @@ class FpsGame {
   buttons(c, f) {
     const hero = HERO[f.hero],
       held = new Set([...this.touches.values()].map((t) => t.kind));
-    for (const [kind, x, y, r] of BTN) {
-      const ready = kind === 'e' ? f.cdE <= 0 : kind === 'q' ? f.ult >= FP.ULT : true,
-        col = { fire: TEAM[f.team].col, jump: '#2f8cff', q: '#ff7a1a', e: '#22a3a3', reload: '#8d88a6' }[kind];
-      c.save();
-      c.globalAlpha = held.has(kind) ? 0.95 : 0.7;
-      S(c, ell(x, y, r), ready ? col : '#6b6480', 3, 0);
-      if (!ready) {
-        const frac = kind === 'e' ? f.cdE / hero.e.cd : 1 - f.ult / FP.ULT;
-        c.fillStyle = 'rgba(23,18,43,0.55)';
-        c.beginPath();
-        c.moveTo(x, y);
-        c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
-        c.fill();
-      }
-      const label = { fire: 'SQUIRT', jump: 'KOOD', q: kind === 'q' && ready ? 'ULTI!' : `${Math.floor(f.ult)}%`, e: 'POWER', reload: 'BHARO' }[kind];
-      txt(c, label, x, y + 8, kind === 'fire' ? 26 : 19, { font: '"Baloo 2"', weight: 800, stroke: 4 });
-      c.restore();
+    for (const b of BTN) {
+      const kind = b[0],
+        ready = kind === 'e' ? f.cdE <= 0 : kind === 'q' ? f.ult >= FP.ULT : true,
+        frac = kind === 'e' ? f.cdE / hero.e.cd : 1 - f.ult / FP.ULT,
+        label = kind === 'q' && !ready ? `${Math.floor(f.ult)}%` : PAD[kind][0];
+      padButton(c, b, PAD[kind][1] || TEAM[f.team].col, { ready, frac, held: held.has(kind), label });
     }
     const stick = [...this.touches.values()].find((t) => t.kind === 'stick');
     c.save();

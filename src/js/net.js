@@ -17,7 +17,8 @@ const WHY = {
   busy: () => 'Server abhi bhara hua hai, thodi der mein try karo.',
 };
 // role: null (offline), host or guest. conns: the host has one per friend, a guest has one (the host).
-// Messages all have a kind k:  room (your number), start, g (game data), bye (someone left), lobby, no (refused), hi.
+// Messages all have a kind k:  room (your number, everyone's names), start, g (game data), bye (someone left), lobby,
+// no (refused), hi, and from a friend: name.
 const Net = {
   role: null,
   ws: null,
@@ -26,6 +27,7 @@ const Net = {
   you: 0,
   n: 1,
   status: '',
+  list: [], // a friend's copy of everyone's names, from the host
   playing: false,
   seed: 0,
   acc: 0,
@@ -112,6 +114,7 @@ const Net = {
       const ws = this.ws;
       clearTimeout(this.timer);
       this.conns = [{ open: true, seen: performance.now(), send: (m) => ws.readyState === 1 && ws.send(JSON.stringify({ m })), close: () => ws.close() }];
+      this.conns[0].send({ k: 'name', v: myName() });
       this.say('Jud gaye!');
     } else if (q.k === 'm' && this.conns.length && q.m && typeof q.m === 'object') {
       if (q.id === undefined) this.fromHost(q.m);
@@ -149,13 +152,18 @@ const Net = {
     else this.send(g);
   },
   // ---------- host ----------
-  // Tell everyone their number after someone joins or leaves.
+  // Everyone's names by player number: the host's own, then each friend's in the order they joined.
+  names() {
+    return [myName(), ...this.conns.map((c) => c.name || '')];
+  },
+  // Tell everyone their number and the names after someone joins, leaves or renames.
   roster() {
     this.n = this.conns.length + 1;
-    this.conns.forEach((c, i) => c.send({ k: 'room', you: i + 1, n: this.n, busy: this.inGame }));
+    const names = this.names();
+    this.conns.forEach((c, i) => c.send({ k: 'room', you: i + 1, n: this.n, busy: this.inGame, names }));
     if (scene === 'lobby') paintLobby();
   },
-  // A friend is gone. Mid-game the others play on: in the shooter a bot takes over, in Pair Chhuo their panel stops.
+  // A friend is gone. Mid-game the others play on: a bot takes over their fighter.
   lost(c) {
     const i = this.conns.indexOf(c);
     if (i < 0) return;
@@ -166,21 +174,25 @@ const Net = {
     }
     this.roster();
   },
-  startGame(i) {
+  startGame() {
     this.seed = (Math.random() * 1e9) | 0;
     this.n = this.conns.length + 1;
-    this.opts = { mode: opt.fmode, team: opt.fteam, diff: opt.fdiff }; // the shooter's setup page
+    this.opts = { mode: opt.mode, team: opt.team, diff: opt.diff, names: this.names() }; // the host's setup page
     this.conns.forEach((c, j) => {
       c.num = j + 1;
-      c.send({ k: 'start', i, s: this.seed, n: this.n, you: j + 1, o: this.opts });
+      c.send({ k: 'start', s: this.seed, n: this.n, you: j + 1, o: this.opts });
     });
     this.you = 0;
     this.playing = true;
-    playOnline(i);
+    play(0);
   },
   // Friends are only connected to the host, so the host passes button logs on to the others.
   fromGuest(c, m) {
     c.seen = performance.now();
+    if (m.k === 'name') {
+      c.name = cleanName(m.v);
+      return this.roster();
+    }
     if (m.k !== 'g' || !this.inGame || m.s !== this.seed || c.num === null) return;
     game.hear(c.num, m);
     if (m.log) this.send({ ...m, p: c.num }, c);
@@ -192,18 +204,19 @@ const Net = {
     else if (m.k === 'room') {
       this.you = m.you;
       this.n = m.n;
+      this.list = Array.isArray(m.names) ? m.names.map(cleanName) : [];
       this.say(m.busy ? 'Abhi ek game chal raha hai, agle mein tum bhi.' : 'Host game shuru karega.');
     } else if (m.k === 'lobby') {
       this.playing = false;
       this.status = 'Host game chun raha hai...';
       openLobby();
-    } else if (m.k === 'start' && GAMES[m.i]) {
+    } else if (m.k === 'start' && m.o && typeof m.o === 'object') {
       this.seed = m.s;
       this.n = m.n;
       this.you = m.you;
-      this.opts = m.o && typeof m.o === 'object' ? m.o : null;
+      this.opts = m.o;
       this.playing = true;
-      playOnline(m.i);
+      play(this.you);
     } else if (m.k === 'bye' && this.inGame) game.drop(m.p);
     else if (m.k === 'g' && this.inGame && m.s === this.seed) game.hear(m.p || 0, m);
   },

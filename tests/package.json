@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "setup": "playwright install chromium firefox",
-    "test": "node smoke.mjs && node balance.mjs",
+    "test": "node smoke.mjs",
     "online": "node online.mjs",
     "fps": "node fps.mjs",
     "alone": "node alone.mjs",

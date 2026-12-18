@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Dosti Khatam</title>
+<title>Hostel vs Day Scholar</title>
 <link rel="icon" href="assets/img/auto.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -17,8 +17,8 @@
   <canvas id="cv"></canvas>
 
   <section id="menu" class="scr" hidden>
-    <h1>Dosti Khatam</h1>
-    <p class="tag">2 games. Har game mein ek dost kam.</p>
+    <h1>Hostel vs Day Scholar</h1>
+    <p class="tag">Holi ka din. Pichkari bhari. Dosti khatam.</p>
     <div id="rack"></div>
     <button id="join" class="btn">Room join karo</button>
     <button id="credits" class="link">Credits</button>
@@ -27,12 +27,12 @@
   <section id="setup" class="scr" hidden>
     <div id="bigcover"></div>
     <div class="sheet">
-      <h2 id="s-name"></h2>
-      <p id="s-how"></p>
-      <div class="two"><fieldset id="f-n"><legend>Kitne players?</legend><div class="opts" id="s-n"></div></fieldset>
-      <fieldset id="f-c"><legend>P1 ka control?</legend><div class="opts" id="s-c"></div></fieldset></div>
+      <label class="name">Tumhara naam <input id="s-nm" maxlength="12" autocomplete="nickname" spellcheck="false"></label>
+      <div class="two"><fieldset id="f-n"><legend>Match</legend><div class="opts" id="s-n"></div></fieldset>
+      <fieldset id="f-c"><legend>Tumhari team</legend><div class="opts" id="s-c"></div></fieldset></div>
       <fieldset id="f-m"><legend>Kaise kheloge?</legend><div class="opts" id="s-m"></div></fieldset>
-      <fieldset id="f-d" hidden><legend>Bot kitne tez?</legend><div class="opts" id="s-d"></div></fieldset>
+      <fieldset id="f-d"><legend>Bot kitne tez?</legend><div class="opts" id="s-d"></div></fieldset>
+      <fieldset id="f-g" hidden><legend>Phone</legend><div class="opts"><div class="opts" id="s-g"></div><button id="s-btn" type="button">Buttons ki jagah badlo</button></div></fieldset>
       <p id="s-keys"></p>
       <div class="row"><button id="back" class="btn">Wapas</button><button id="go" class="btn main">Shuru karo</button></div>
     </div>
@@ -42,17 +42,17 @@
     <div class="sheet mid"><h2 id="l-title"></h2><p id="l-text" role="status"></p>
       <output id="l-code"></output><button id="l-copy" class="btn">Link copy karo</button>
       <form id="l-form" class="row"><input id="l-in" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="Room code"><button class="btn main">Join karo</button></form>
+      <label class="name">Tumhara naam <input id="l-nm" maxlength="12" autocomplete="nickname" spellcheck="false"></label>
       <ol id="l-list"></ol>
-      <fieldset id="f-lc"><legend>Tumhara control?</legend><div class="opts" id="l-c"></div></fieldset>
       <div class="row"><button id="l-back" class="btn">Room chhodo</button><button id="l-go" class="btn main"></button></div></div>
   </section>
 
-  <section id="turn" class="scr dim" hidden>
-    <div class="sheet mid"><h2 id="t-name"></h2><p id="t-text"></p><div class="row"><button id="t-go" class="btn main">Taiyaar!</button></div></div>
+  <section id="arrange" class="scr" hidden>
+    <div class="bar"><span>Button ko ungli se khiskao</span><button id="a-reset" class="btn">Reset</button><button id="a-ok" class="btn main">Ho gaya</button></div>
   </section>
 
   <section id="over" class="scr" hidden>
-    <div class="sheet right"><h2 id="o-title"></h2><ol id="o-list"></ol><p id="o-best"></p><div class="row"><button id="again" class="btn main">Phir se</button><button id="o-menu" class="btn">Dusra game</button></div></div>
+    <div class="sheet right"><h2 id="o-title"></h2><ol id="o-list"></ol><p id="o-best"></p><div class="row"><button id="again" class="btn main">Phir se</button><button id="o-menu" class="btn">Menu</button></div></div>
   </section>
 
   <section id="pause" class="scr dim" hidden>
@@ -61,20 +61,19 @@
 
   <section id="cred" class="scr dim" hidden>
     <div class="sheet mid"><h2>Credits</h2>
-      <p>Props: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, CC BY-SA 4.0. Fonts: Modak and Baloo 2 (Ek Type), OFL. Sound effects: Freesound, CC0. 3D: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, MIT; people made with MakeHuman/MPFB (CC0) with clothes by Mindfront and Elvaerwyn (CC BY); moves from Quaternius' Universal Animation Library (CC0); college bus by Poly by Google and scooter by Jasmine Roberts (both CC BY 3.0, poly.pizza). Campus map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. Meme voices and film songs belong to their owners: private, non-commercial showcase only.</p>
+      <p>Icon: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, CC BY-SA 4.0. Fonts: Modak and Baloo 2 (Ek Type), OFL. Sound effects: Freesound, CC0. 3D: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, MIT; people made with MakeHuman/MPFB (CC0) with clothes by Mindfront and Elvaerwyn (CC BY); moves from Quaternius' Universal Animation Library (CC0); college bus by Poly by Google and scooter by Jasmine Roberts (both CC BY 3.0, poly.pizza). Campus map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. Meme voices and film songs belong to their owners: private, non-commercial showcase only.</p>
       <div class="row"><button id="c-ok" class="btn main">Theek hai</button></div></div>
   </section>
 
+  <button id="b-back" aria-label="Wapas" hidden>←</button>
   <div id="tools"><button id="b-pause" aria-label="Pause" hidden>II</button><button id="b-mute" aria-label="Sound on or off">♪</button></div>
 </div>
 <p id="rotate">Phone ko aada karo (landscape)</p>
 <script src="vendor/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/people.js"></script>
-<script src="js/panels.js"></script>
 <script src="js/campus.js"></script>
 <script src="js/fps.js"></script>
-<script src="js/pair.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>

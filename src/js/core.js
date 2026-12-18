@@ -1,4 +1,4 @@
-// Shared helpers: maths, ink drawing, sound, comic effects. Classic scripts (no modules) so index.html also opens by double-click.
+// Shared helpers: maths, ink drawing, sound, settings. Classic scripts (no modules) so index.html also opens by double-click.
 // The whole game is drawn on a 1280 x 720 page. fit() in main.js stretches that page to the real screen,
 // so no other file ever needs to know the real screen size.
 const W = 1280,
@@ -81,14 +81,6 @@ function txt(c, s, x, y, size, o = {}) {
   c.fillStyle = o.fill || '#fff';
   c.fillText(s, x, y, o.max);
 }
-// A keyboard key drawn above a head; `down` pushes it in.
-function keycap(c, label, x, y, col, down) {
-  const w = Math.max(46, 20 + label.length * 17),
-    d = down ? 5 : 0;
-  S(c, box(x - w / 2, y - 18 + 6, w, 40, 9), INK, 3, 0);
-  S(c, box(x - w / 2, y - 20 + d, w, 40, 9), col, 3, 0);
-  txt(c, label, x, y + 8 + d, 25, { font: '"Baloo 2"', weight: 800, stroke: 0 });
-}
 // Draw something once on a hidden canvas and reuse the picture. Backgrounds use this, because redrawing them
 // 60 times a second is what makes a canvas game slow.
 const layer = (w, h, fn) => {
@@ -99,46 +91,18 @@ const layer = (w, h, fn) => {
   return k;
 };
 
-// ---------- images ----------
+// ---------- files ----------
 const asset = (p) => (window.FILES ? window.FILES[p] : p); // build.py packs every file into the page
-const IMG = {};
-const IMAGES = ['balloon']; // assets/img: the only picture the games still draw (a kid's balloon at the wedding)
-const loadImages = () =>
-  Promise.all(
-    IMAGES.map(
-      (n) =>
-        new Promise((ok) => {
-          const i = new Image();
-          i.onload = () => {
-            IMG[n] = i;
-            ok();
-          };
-          i.onerror = ok;
-          i.src = asset(`assets/img/${n}.svg`);
-        }),
-    ),
-  );
-function img(c, n, x, y, s, flip, rot = 0) {
-  if (!IMG[n]) return;
-  c.save();
-  c.translate(x, y);
-  c.rotate(rot);
-  if (flip) c.scale(-1, 1);
-  c.drawImage(IMG[n], -s / 2, -s / 2, s, s);
-  c.restore();
-}
 
 // ---------- sound ----------
 // What each voice clip says, shown as a subtitle while it plays.
 const LINES = {
   'abe-sale': '"Abe saale!"',
-  'apni-aukaat': '"Apni aukaat mein raha karo!"',
   'money-follows-my-brother': '"Money follows my brother!"',
   'nana-patekar-laugh': '"Hahahaha!"',
 };
 const Snd = {
   muted: false,
-  quiet: false,
   pool: {},
   music: null,
   voice: null,
@@ -175,7 +139,7 @@ const Snd = {
   },
   // rate changes speed and pitch together, so one clip gives many different hits.
   play(n, vol = 0.8, rate = 1) {
-    if (this.muted || this.quiet) return null; // quiet: an online friend's panel is being stepped
+    if (this.muted) return null;
     const a = this.el(n);
     if (!a) return null;
     a.preservesPitch = false;
@@ -187,7 +151,6 @@ const Snd = {
   },
   // Meme voices: only one at a time, never talking over each other.
   say(n) {
-    if (this.quiet) return;
     if (this.talking) return;
     this.voice = this.play(n, 1);
     this.said = n;
@@ -221,76 +184,6 @@ const Snd = {
   },
 };
 
-// ---------- comic effects ----------
-// Short-lived effects: comic words, puffs of dust, flying notes. Add one and forget it: each has a
-// lifetime and removes itself. Only for looks, so it may use Math.random(). The rules must use rng(seed) instead.
-class Fx {
-  constructor() {
-    this.a = [];
-    this.shake = 0;
-  }
-  add(o) {
-    if (this.a.length < 160) this.a.push({ t: 0, life: 0.9, ...o });
-  }
-  text(s, x, y, o = {}) {
-    this.add({ k: 'text', s, x, y, size: 46, life: 1.25, col: '#ffe01b', rot: (Math.random() - 0.5) * 0.3, ...o });
-  }
-  puff(x, y, n = 6, col = '#fff') {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * TAU,
-        v = 60 + Math.random() * 160;
-      this.add({
-        k: 'puff',
-        x,
-        y,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v - 40,
-        r: 8 + Math.random() * 12,
-        col,
-        life: 0.35 + Math.random() * 0.3,
-      });
-    }
-  }
-  step(dt) {
-    this.shake = Math.max(0, this.shake - dt * 40);
-    for (const p of this.a) {
-      p.t += dt;
-      if (p.vx !== undefined) {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        if (p.k !== 'puff') p.vy += 900 * dt;
-      }
-    }
-    this.a = this.a.filter((p) => p.t < p.life);
-  }
-  draw(c) {
-    for (const p of this.a) {
-      const f = p.t / p.life;
-      if (p.k === 'puff') S(c, ell(p.x, p.y, p.r * (1 - f)), p.col, 3, 0);
-      else if (p.k === 'note') {
-        c.save();
-        c.translate(lerp(p.x0, p.x1, ease(f)), lerp(p.y0, p.y1, f) - Math.sin(f * Math.PI) * 90);
-        c.rotate(f * 7);
-        note(c, 0.8);
-        c.restore();
-      } else {
-        const s = p.t < 0.1 ? lerp(0.3, 1.25, p.t / 0.1) : p.t < 0.18 ? lerp(1.25, 1, (p.t - 0.1) / 0.08) : 1;
-        c.save();
-        c.globalAlpha = f > 0.8 ? (1 - f) * 5 : 1;
-        c.translate(p.x, p.y - f * 18);
-        c.rotate(p.rot);
-        c.scale(s, s);
-        if (p.burst) {
-          c.font = `400 ${p.size}px Modak`;
-          const w = c.measureText(p.s).width / 2 + 34;
-          S(c, burst(w, p.size * 0.95 + 14), p.burst, 4, 0);
-        }
-        txt(c, p.s, 0, p.size * 0.34, p.size, { fill: p.col });
-        c.restore();
-      }
-    }
-  }
-}
 // The spiky comic star behind shouted words.
 function burst(rx, ry, n = 14) {
   return path((p) => {
@@ -343,15 +236,25 @@ const hexA = (c1, c2, t) => {
     m = (s) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, t));
   return `rgb(${m(16)},${m(8)},${m(0)})`;
 };
-// 3-2-1 shared by all games; true when it is time to play
-function countIn(g) {
-  const n = Math.floor(g.stT / 0.7);
-  if (n !== g.beep && n < 3) {
-    g.beep = n;
-    Snd.play('tick', 0.6);
-  }
-  if (g.stT <= 2.1) return false;
-  Snd.play('go', 0.7);
-  return true;
-}
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+// Settings kept on this device: your name, gyro on or off, where your touch buttons sit. Blocked storage just forgets.
+const store = {
+  get(k, d) {
+    try {
+      return JSON.parse(localStorage.getItem(`hvd-${k}`)) ?? d;
+    } catch {
+      return d;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem(`hvd-${k}`, JSON.stringify(v));
+    } catch {}
+  },
+};
+// A player's name, typed here or sent by a friend: no control or direction characters, at most 12 letters.
+const cleanName = (s) =>
+  Array.from(String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim())
+    .slice(0, 12)
+    .join('')
+    .trim();

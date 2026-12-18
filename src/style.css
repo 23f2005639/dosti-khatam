@@ -74,9 +74,9 @@ h1 {
   position: absolute;
   left: 0;
   right: 0;
-  top: 20px;
+  top: 26px;
   text-align: center;
-  font-size: 112px;
+  font-size: 84px;
   color: var(--sun);
   -webkit-text-stroke: 18px var(--ink);
   paint-order: stroke fill;
@@ -142,7 +142,7 @@ button:focus-visible {
   content: '';
   position: absolute;
   z-index: 1;
-  left: 50%;
+  left: 86%; /* clear of the cover's title */
   top: -15px;
   width: 22px;
   height: 46px;
@@ -191,7 +191,8 @@ button:focus-visible {
   height: 640px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  padding-block: 22px;
 }
 .sheet h2 {
   font-size: 52px;
@@ -388,6 +389,12 @@ kbd {
 .inmenu #tools {
   top: 14px;
 }
+#b-back {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+}
+#b-back,
 #tools button {
   width: 46px;
   height: 46px;
@@ -398,6 +405,43 @@ kbd {
   font-size: 20px;
   line-height: 1;
   padding: 0;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 800;
+}
+.name input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  padding: 6px 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#s-g {
+  flex: 2;
+}
+#arrange {
+  pointer-events: none; /* fingers go through to the canvas, where the buttons are dragged */
+}
+#arrange .bar {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+  background: #fff;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  padding: 8px 14px;
 }
 #tools button.off {
   background: #8d88a6;

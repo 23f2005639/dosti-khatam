@@ -30,8 +30,8 @@ try {
   {
     const { p, errs } = await page();
     await p.evaluate(() => {
-      setup(GAMES.findIndex((g) => g.id === 'fps'));
-      Object.assign(opt, { fmode: 2, fhow: 'bots', fdiff: 1 });
+      setup();
+      Object.assign(opt, { mode: 2, how: 'bots', diff: 1 });
       paintSetup();
     });
     await p.click('#go');
@@ -83,8 +83,8 @@ try {
   {
     const { p, errs } = await page({ ...devices['iPhone 13 landscape'] });
     await p.evaluate(() => {
-      setup(GAMES.findIndex((g) => g.id === 'fps'));
-      Object.assign(opt, { fmode: 1, fhow: 'bots' });
+      setup();
+      Object.assign(opt, { mode: 1, how: 'bots' });
       paintSetup();
     });
     await p.tap('#go');
@@ -129,8 +129,8 @@ try {
     const A = await page(),
       B = await page({ ...devices['Pixel 7 landscape'] });
     await A.p.evaluate(() => {
-      setup(GAMES.findIndex((g) => g.id === 'fps'));
-      Object.assign(opt, { fmode: 1, fhow: 'online', fteam: 0 });
+      setup();
+      Object.assign(opt, { mode: 1, how: 'online', team: 0 });
       paintSetup();
     });
     await A.p.click('#go');
