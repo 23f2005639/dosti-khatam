@@ -8,14 +8,17 @@ fs.copyFileSync(FILE, D + '/index.html');
 const O = SHOTS;
 for (const [n, t, o] of [
   ['firefox', firefox, { firefoxUserPrefs: { 'media.autoplay.default': 0 } }],
-  ['chromium', chromium, { args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }],
+  ['chromium', chromium, { args: ['--autoplay-policy=no-user-gesture-required'] }],
 ]) {
   const b = await t.launch(o);
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const e = [];
   p.on('pageerror', (x) => e.push(x.message));
+  // not errors: Chrome reading the 3D back to draw the page without a graphics chip, and Firefox noting that shadow
+  // edges may be filtered differently on other machines
+  const fine = /GPU stall due to ReadPixels|Depth texture comparison requests/;
   p.on('console', (m) => {
-    if (['error', 'warning'].includes(m.type())) e.push(m.text());
+    if (['error', 'warning'].includes(m.type()) && !fine.test(m.text())) e.push(m.text());
   });
   p.on('requestfailed', (r) => e.push('FAILED ' + r.url().slice(0, 80)));
   const t0 = Date.now();

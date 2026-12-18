@@ -12,16 +12,14 @@ const server = process.env.GAME_URL
   : spawn('node', [fileURLToPath(new globalThis.URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT } });
 const URL = process.env.GAME_URL || `http://localhost:${PORT}/`;
 await new Promise((r) => setTimeout(r, 800));
-// headless Chrome has no GPU: let it draw 3D in software
-const b = await chromium.launch({
-  args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
+// headless Chrome has no GPU: it draws the 3D in software (SwiftShader) by itself
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 async function page(context = { viewport: { width: 1280, height: 720 } }) {
   const p = await (await b.newContext(context)).newPage(),
     errs = [];
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300)));
   p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(URL);
+  await p.goto(URL, { timeout: 120000 }); // the live site over a slow link: 8.5 MB
   await p.waitForFunction(() => !document.querySelector('#menu').hidden, null, { timeout: 60000 });
   return { p, errs };
 }
@@ -150,9 +148,14 @@ try {
     });
     await B.p.waitForTimeout(1500);
     await B.p.evaluate(() => (game.input.trigger = false));
-    await A.p.waitForTimeout(400);
-    const hurt = await A.p.evaluate(() => [game.F[0].hp, game.F[0].deaths, game.score[1]]),
+    // the host's word reaches the phone a moment later (longer on a slow link): wait until they agree, at most 2 s
+    let hurt, hurtB;
+    for (let i = 0; i < 20; i++) {
+      await A.p.waitForTimeout(100);
+      hurt = await A.p.evaluate(() => [game.F[0].hp, game.F[0].deaths, game.score[1]]);
       hurtB = await B.p.evaluate(() => [game.F[0].hp, game.F[0].deaths, game.score[1]]);
+      if (i >= 3 && JSON.stringify(hurt) === JSON.stringify(hurtB)) break;
+    }
     ok('online: phone hits the laptop player', hurt[0] < 100 || hurt[1] > 0, hurt.join(','));
     ok('online: both agree on josh and score', JSON.stringify(hurt) === JSON.stringify(hurtB), `${hurt} / ${hurtB}`);
     await A.p.screenshot({ path: SHOTS + 'fps-online-host.png' });

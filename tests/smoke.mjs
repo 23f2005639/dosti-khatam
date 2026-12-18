@@ -29,8 +29,8 @@ import { open, ok, SHOTS } from './common.mjs';
   ok('pause freezes', await ev((t) => paused && game.t === t, t1));
   await p.screenshot({ path: SHOTS + 'pause.png' });
   await p.click('#resume');
-  await p.waitForTimeout(150);
-  ok('resume', await ev((t) => game.t > t, t1));
+  const moving = p.waitForFunction((t) => game.t > t, t1, { timeout: 5000 }); // 2 cores, no graphics chip: ~11 frames a second
+  ok('resume', await moving.then(() => true, () => false));
   await ev(() => document.exitPointerLock()); // the shooter locks the mouse to the game; Esc does this for players
   await p.click('#b-mute');
   ok('mute', await ev(() => Snd.muted && Snd.music.paused));

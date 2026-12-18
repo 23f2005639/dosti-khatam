@@ -15,10 +15,9 @@ export function ok(name, pass, extra = '') {
 }
 
 export async function open(viewport = { width: 1280, height: 720 }, context = {}) {
-  // software 3D, since headless Chrome has no GPU (the shooter needs WebGL)
-  const b = await chromium.launch({
-    args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  });
+  // Headless Chrome draws WebGL in software (SwiftShader) by itself. Forcing it with --use-angle=swiftshader also sends
+  // all 2D drawing through it: 6x slower screenshots, and timeouts on GitHub's 2-core runner.
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport, ...context });
   const errs = [];
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300)));
