@@ -1,47 +1,10 @@
-// Every character. One head() is shared by three bodies: sitter (bus), walker (wedding) and hero (the boy who bows).
+// Every character. One head() is shared by two bodies: walker (wedding guests, the shooter's menu cover) and hero (the boy who bows).
 // There are no picture files for people: each is drawn from the settings below, so a new face is just a new line.
 //
 // skin, hc (hair), top, bot (trousers), shoe, sari, scarf, safa: colours
-// hair: quiff | wavy | gamcha | bald | bun | whitebun | slick | side | bowl | safa | cap     mous: thin | handle | walrus | white
-// tin: a ghee tin on the lap    body: which clothes to draw    hw: half width in pixels; on the bus this is also how much seat they take    jaw: face width
+// hair: quiff | bald | bun | whitebun | slick | side | bowl | safa     mous: handle | walrus | white
+// body: which clothes to draw    hw: half width in pixels    jaw: face width
 const WHO = {
-  chintu: {
-    name: 'Chintu',
-    skin: '#d79560',
-    hair: 'quiff',
-    hc: '#241a38',
-    top: '#f7b512',
-    bot: '#2b4fa8',
-    shoe: '#e8262c',
-    hw: 62,
-    body: 'hoodie',
-  },
-  mistri: {
-    name: 'Mistri',
-    skin: '#9a6038',
-    hair: 'gamcha',
-    hc: '#1b1426',
-    mous: 'thin',
-    top: '#5b89c9',
-    bot: '#6d6a72',
-    shoe: '#7b4a2a',
-    hw: 70,
-    body: 'shirt',
-  },
-  saif: {
-    name: 'Saif Ali Khan',
-    skin: '#dfa878',
-    hair: 'wavy',
-    hc: '#2a1a18',
-    mous: 'thin',
-    stubble: true,
-    top: '#22306e',
-    bot: '#f4f0ff',
-    shoe: '#15101f',
-    hw: 76,
-    body: 'bandi',
-    tin: true,
-  },
   aunty: {
     name: 'Aunty',
     skin: '#d99a68',
@@ -151,19 +114,6 @@ const WHO = {
     hw: 60,
     body: 'kurta',
   },
-  chaiwala: {
-    name: 'Chaiwala',
-    skin: '#a96a3c',
-    hair: 'side',
-    hc: '#1b1426',
-    mous: 'walrus',
-    top: '#ffffff',
-    bot: '#6d6a72',
-    shoe: '#7b4a2a',
-    hw: 70,
-    body: 'vest',
-    towel: true,
-  },
   // the two sides of the Holi fight (fps.js), for the menu cover
   mridul: {
     name: 'Mridul',
@@ -186,18 +136,6 @@ const WHO = {
     bot: '#2b4fa8',
     shoe: '#f4f1ea',
     hw: 62,
-    body: 'shirt',
-  },
-  conductor: {
-    name: 'Conductor',
-    skin: '#a96a3c',
-    hair: 'cap',
-    hc: '#1b1426',
-    mous: 'thin',
-    top: '#b69a5c',
-    bot: '#8b7442',
-    shoe: '#15101f',
-    hw: 70,
     body: 'shirt',
   },
 };
@@ -223,85 +161,8 @@ function head(c, w, o = {}) {
     p.bezierCurveTo(-24 * j, 48, -44 * j, 26, -40 * j, -14);
   });
   S(c, face, o.red ? hexA(w.skin, '#ff3b30', o.red * 0.6) : w.skin, 5, 9);
-  if (w.shine) {
-    c.save();
-    c.globalAlpha = 0.85;
-    L(
-      c,
-      path((p) => {
-        p.moveTo(-24, -36);
-        p.quadraticCurveTo(-12, -47, 4, -46);
-      }),
-      7,
-      '#fff8cf',
-    );
-    L(
-      c,
-      path((p) => {
-        p.moveTo(-32, -22);
-        p.lineTo(-33, -18);
-      }),
-      7,
-      '#fff8cf',
-    );
-    c.restore();
-  }
-  if (w.stubble) {
-    c.save();
-    c.clip(face);
-    c.fillStyle = 'rgba(42,26,24,.32)';
-    c.beginPath();
-    c.moveTo(-50, 4);
-    c.quadraticCurveTo(-26, 14, look * 0.9, 13);
-    c.quadraticCurveTo(26, 14, 50, 4);
-    c.lineTo(50, 60);
-    c.lineTo(-50, 60);
-    c.fill();
-    c.restore();
-  }
   // hair and hats
   const hc = w.hc;
-  if (w.hair === 'wavy') {
-    // long hair swept back, falling behind the ears
-    for (const s of [-1, 1])
-      S(
-        c,
-        path((p) => {
-          p.moveTo(s * 36, -34);
-          p.bezierCurveTo(s * 62, -30, s * 50, -6, s * 59, 14);
-          p.quadraticCurveTo(s * 50, 20, s * 43, 10);
-          p.quadraticCurveTo(s * 44, -10, s * 34, -22);
-          p.closePath();
-        }),
-        hc,
-        4,
-        0,
-      );
-    S(
-      c,
-      path((p) => {
-        p.moveTo(-46, -12);
-        p.bezierCurveTo(-58, -56, -26, -76, -4, -68);
-        p.bezierCurveTo(22, -82, 58, -58, 46, -12);
-        p.quadraticCurveTo(38, -34, 14, -40);
-        p.quadraticCurveTo(-4, -44, -12, -38);
-        p.quadraticCurveTo(-36, -34, -46, -12);
-      }),
-      hc,
-      4,
-      0,
-    );
-    for (const k of [0, 1, 2])
-      L(
-        c,
-        path((p) => {
-          p.moveTo(-10 + k * 15, -42 + k * 2);
-          p.quadraticCurveTo(-2 + k * 14, -60, 14 + k * 10, -62 + k * 7);
-        }),
-        2.5,
-        '#6b4638',
-      );
-  }
   if (w.hair === 'quiff')
     S(
       c,
@@ -384,50 +245,6 @@ function head(c, w, o = {}) {
         '#e8262c',
       );
   }
-  if (w.hair === 'gamcha') {
-    S(
-      c,
-      path((p) => {
-        p.moveTo(-45, -12);
-        p.bezierCurveTo(-52, -72, 52, -72, 45, -12);
-        p.quadraticCurveTo(0, -34, -45, -12);
-      }),
-      '#e34234',
-      5,
-      7,
-    );
-    for (const k of [-22, 0, 22])
-      L(
-        c,
-        path((p) => {
-          p.moveTo(k * 1.5, -23);
-          p.quadraticCurveTo(k * 1.3, -44, k * 0.9, -56);
-        }),
-        3,
-        '#fff',
-      );
-    L(
-      c,
-      path((p) => {
-        p.moveTo(-42, -32);
-        p.quadraticCurveTo(0, -54, 42, -32);
-      }),
-      3,
-      '#fff',
-    );
-    S(
-      c,
-      path((p) => {
-        p.moveTo(42, -22);
-        p.lineTo(64, -34);
-        p.lineTo(60, -8);
-        p.closePath();
-      }),
-      '#e34234',
-      4,
-      0,
-    );
-  }
   if (w.hair === 'safa') {
     S(
       c,
@@ -474,32 +291,6 @@ function head(c, w, o = {}) {
       '#ffcf1f',
       4,
       4,
-    );
-  }
-  if (w.hair === 'cap') {
-    S(
-      c,
-      path((p) => {
-        p.moveTo(-45, -26);
-        p.bezierCurveTo(-56, -78, 56, -78, 45, -26);
-        p.closePath();
-      }),
-      '#8b7442',
-      5,
-      7,
-    );
-    S(
-      c,
-      path((p) => {
-        p.moveTo(-44, -30);
-        p.quadraticCurveTo(0, -18, 44, -30);
-        p.lineTo(38, -19);
-        p.quadraticCurveTo(0, -9, -38, -19);
-        p.closePath();
-      }),
-      INK,
-      3,
-      0,
     );
   }
   // eyes
@@ -663,15 +454,6 @@ function head(c, w, o = {}) {
   }
   // moustache sits over the mouth, nose over everything
   const mc = w.mous === 'white' ? '#efeaf5' : INK;
-  if (w.mous === 'thin')
-    L(
-      c,
-      path((p) => {
-        p.moveTo(mx - 15, 22);
-        p.quadraticCurveTo(mx, 15, mx + 15, 22);
-      }),
-      5.5,
-    );
   if (w.mous === 'walrus' || w.mous === 'white')
     S(
       c,
@@ -782,29 +564,6 @@ function clothes(c, w, torso, hw, top) {
       3.5,
     );
   }
-  if (w.body === 'hoodie') {
-    L(
-      c,
-      path((p) => {
-        p.moveTo(-9, top + 12);
-        p.lineTo(-11, top + 42);
-        p.moveTo(9, top + 12);
-        p.lineTo(11, top + 38);
-      }),
-      4,
-      '#fff',
-    );
-    L(
-      c,
-      path((p) => {
-        p.moveTo(-26, -20);
-        p.lineTo(-18, -44);
-        p.lineTo(18, -44);
-        p.lineTo(26, -20);
-      }),
-      4,
-    );
-  }
   if (w.body === 'shirt') {
     L(
       c,
@@ -817,19 +576,6 @@ function clothes(c, w, torso, hw, top) {
       }),
       4,
     );
-    if (w === WHO.mistri) {
-      c.fillStyle = '#c9c7cf';
-      for (const [x, y, r] of [
-        [-30, -70, 8],
-        [26, -44, 11],
-        [-14, -30, 6],
-        [34, -88, 6],
-      ]) {
-        c.beginPath();
-        c.arc(x, y, r, 0, TAU);
-        c.fill();
-      }
-    }
   }
   if (w.body === 'kurta' || w.body === 'bandi') {
     L(
@@ -872,115 +618,6 @@ function clothes(c, w, torso, hw, top) {
       );
     }
   }
-  c.restore();
-}
-
-// Bus passenger, facing us. Origin: middle of the seat surface.
-// o: hip (px sideways), lean (rad), sq (squash 0..1), arms 0 rest | 1 braced, face {...}
-function sitter(c, id, o = {}) {
-  const w = WHO[id],
-    hw = w.hw * (1 - (o.sq || 0) * 0.16),
-    tall = 118 * (1 + (o.sq || 0) * 0.1),
-    hip = o.hip || 0;
-  for (const s of [-1, 1]) {
-    // shins and shoes
-    const x = s * hw * 0.42 + hip * 0.5;
-    if (w.body === 'saree') continue;
-    tube(
-      c,
-      path((p) => {
-        p.moveTo(x, 14);
-        p.lineTo(s * hw * 0.42, 92);
-      }),
-      w.hw * 0.42,
-      w.bot,
-    );
-    S(
-      c,
-      path((p) => {
-        p.roundRect(s * hw * 0.42 - 19 + s * 5, 92, 38, 26, 11);
-      }),
-      w.shoe,
-      4,
-      5,
-    );
-  }
-  if (w.body === 'saree') {
-    for (const s of [-1, 1]) S(c, box(s * 20 - 15, 96, 30, 20, 9), w.shoe, 4, 0);
-    S(
-      c,
-      path((p) => {
-        p.moveTo(-hw * 0.95 + hip, -4);
-        p.lineTo(hw * 0.95 + hip, -4);
-        p.quadraticCurveTo(hw * 0.9, 60, hw * 0.74, 102);
-        p.lineTo(-hw * 0.74, 102);
-        p.quadraticCurveTo(-hw * 0.9, 60, -hw * 0.95 + hip, -4);
-      }),
-      w.bot,
-      5,
-      9,
-    );
-    for (const k of [-0.3, 0, 0.3])
-      L(
-        c,
-        path((p) => {
-          p.moveTo(hw * k + hip * 0.5, 22);
-          p.lineTo(hw * k * 1.1, 98);
-        }),
-        3,
-        'rgba(23,18,43,.45)',
-      );
-  }
-  c.save();
-  c.rotate(o.lean || 0);
-  const torso = path((p) => {
-    p.moveTo(-hw + hip, -8);
-    p.bezierCurveTo(-hw * 1.06 + hip, -60, -hw * 0.86, -tall + 8, -hw * 0.5, -tall);
-    p.lineTo(hw * 0.5, -tall);
-    p.bezierCurveTo(hw * 0.86, -tall + 8, hw * 1.06 + hip, -60, hw + hip, -8);
-    p.quadraticCurveTo(hip, 22, -hw + hip, -8);
-  });
-  S(c, torso, w.top, 5, 10);
-  clothes(c, w, torso, hw, -tall);
-  if (w.shine)
-    L(
-      c,
-      path((p) => {
-        p.moveTo(-hw * 0.4 + hip, -52);
-        p.quadraticCurveTo(-hw * 0.15 + hip, -66, hw * 0.1 + hip, -62);
-      }),
-      6,
-      'rgba(255,220,90,.9)',
-    );
-  c.restore();
-  if (w.body !== 'saree')
-    for (const s of [-1, 1]) S(c, ell(s * hw * 0.44 + hip * 0.8, 6, w.hw * 0.36, 21), w.bot, 5, 7); // knees towards us
-  c.save();
-  c.rotate(o.lean || 0);
-  if (w.tin) {
-    S(c, box(hip - 25, -50, 50, 54, 5), '#ffcf1f', 4, 6);
-    S(c, box(hip - 28, -58, 56, 12, 4), '#e8262c', 4, 0);
-    txt(c, 'GHEE', hip, -18, 18, { font: '"Baloo 2"', weight: 800, stroke: 0, fill: INK });
-  }
-  const bare = w.body === 'vest',
-    br = o.arms || 0;
-  for (const s of [-1, 1]) {
-    const sx = s * hw * 0.72,
-      sy = -tall + 20,
-      hx = lerp(s * hw * 0.5 + hip * 0.7, s * hw * 1.02, br),
-      hy = lerp(-12, -tall * 0.62, br);
-    const a = path((p) => {
-      p.moveTo(sx, sy);
-      p.quadraticCurveTo(s * hw * (1.1 + br * 0.25), (sy + hy) / 2 + 12, hx, hy);
-    });
-    tube(c, a, 21, bare ? w.skin : w.top);
-    S(c, ell(hx, hy, 13, 12), w.skin, 4, 4);
-  }
-  c.save();
-  c.translate(0, -tall - 32);
-  c.rotate(-(o.lean || 0) * 0.5);
-  head(c, w, o.face);
-  c.restore();
   c.restore();
 }
 

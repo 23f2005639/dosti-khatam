@@ -56,7 +56,7 @@ for (const [n, t, o] of [
   });
   const real = snd.filter((x) => !x.startsWith('slow'));
   console.log('  sounds that fail to decode:', real.length ? real.join() : 'none');
-  for (const [i, g] of ['adjust', 'fps', 'pair'].entries()) {
+  for (const [i, g] of ['fps', 'pair'].entries()) {
     await p.locator('.comic').nth(i).click();
     await p.click('#go');
     await p.waitForTimeout(3000);

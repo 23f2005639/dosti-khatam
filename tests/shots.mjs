@@ -21,7 +21,7 @@ const ff = (s, bot) =>
   );
 await p.waitForTimeout(400);
 await shot('0-menu');
-for (const [i, g] of ['adjust', 'fps', 'pair'].entries()) {
+for (const [i, g] of ['fps', 'pair'].entries()) {
   await p.locator('.comic').nth(i).click();
   await p.waitForTimeout(150);
   await shot(`${g}-1-setup`);

@@ -1,97 +1,10 @@
-// Fairness and crash checks on the rules alone: win rate per character and seat, whether mashing or idling pays, then random-key fuzzing of every game.
+// Pair Chhuo on the rules alone: does mashing pay less than timing? Then random keys into real games, drawing every frame.
 import { open, ok } from './common.mjs';
 const { b, p, errs } = await open();
 console.log(
   JSON.stringify(
     await p.evaluate(() => {
-      const cast = ['chintu', 'mistri', 'saif', 'aunty'],
-        out = {},
-        N = 800;
-      const run = (seed, humans, act, survival) => {
-        const order = cast.map((_, i) => cast[(i + seed) % 4]),
-          s = new SeatSim({
-            cast: order,
-            humans: humans ? order.map((_, i) => (i === (survival ? 1 : (seed >> 2) % 4) ? 0 : null)) : [],
-            seed,
-            survival,
-          });
-        let t = 0;
-        while (!s.over && t < 200) {
-          if (act) act(s, t);
-          s.step(1 / 120);
-          s.ev.length = 0;
-          t += 1 / 120;
-          if (s.b.some((q) => !Number.isFinite(q.x))) throw Error('NaN');
-        }
-        return { s, t };
-      };
-      const win = {},
-        seat = [0, 0, 0, 0];
-      let T = 0,
-        mx = 0,
-        over = 0;
-      for (let i = 0; i < N; i++) {
-        const { s, t } = run(i, false);
-        T += t;
-        mx = Math.max(mx, t);
-        if (!s.over) over++;
-        else {
-          win[s.winner.id] = (win[s.winner.id] || 0) + 1;
-          seat[s.winner.slot]++;
-        }
-      }
-      out.bots = { win, seat, avgSecs: +(T / N).toFixed(1), maxSecs: +mx.toFixed(1), unfinished: over };
-      const me = (s) => s.b.find((q) => q.human === 0);
-      const styles = {
-        idle: null,
-        mash: (s, t) => s.press(0, Math.floor(t * 12) % 2 === 0),
-        holdMax: (s, t) => s.press(0, t % 1.3 < 1.1),
-        smart: (s) => {
-          const q = me(s);
-          if (!q) return;
-          const edge = Math.abs(q.x) > SEAT - 130,
-            inward = Math.sign(q.x) !== q.dir,
-            n = s.near(q, q.dir),
-            g = n ? Math.abs(n.x - q.x) - n.hw - q.hw : 999;
-          if (q.charging) {
-            if (q.charge > (edge ? 0.3 : 0.8) || (g < 15 && q.charge > 0.45)) s.press(0, false);
-            return;
-          }
-          if (s.warn || q.lunge > 0) return;
-          if (edge) {
-            if (inward && Math.abs(q.sway) > 0.1) s.press(0, true);
-          } else if (Math.abs(q.sway) > 0.15 && g < 110 && n.x * q.dir > -60) s.press(0, true);
-        },
-      };
-      out.human = {};
-      out.survival = {};
-      for (const [k, f] of Object.entries(styles)) {
-        let w = 0,
-          sc = 0,
-          st = 0;
-        for (let i = 0; i < 400; i++) {
-          const { s } = run(i, true, f);
-          if (s.winner && s.winner.human === 0) w++;
-          if (i < 150) {
-            const r = run(i, true, f, true);
-            sc += r.s.ousted;
-            st += r.t;
-          }
-        }
-        out.human[k] = Math.round(w / 4) + '%';
-        out.survival[k] = `${(sc / 150).toFixed(1)} in ${(st / 150).toFixed(0)}s`;
-      }
-      {
-        const seats = [];
-        for (let sd = 0; sd < 2; sd++) {
-          const g = new AdjustGame({ players: [0], survival: false, seed: sd });
-          for (let r = 0; r < 5; r++) {
-            seats.push(g.sim.b.findIndex((q) => q.human === 0));
-            g.newRound();
-          }
-        }
-        out.soloSeatPerRound = seats.join(' ');
-      }
+      const out = {};
       const pair = (err, skip) => {
         let z = 0;
         for (let i = 0; i < 40; i++) {

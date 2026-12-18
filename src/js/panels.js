@@ -27,8 +27,8 @@ class PanelGame {
     Object.assign(this, { players, me, state: 'ready', stT: 0, beep: -1, done: false, t: 0 });
     this.p = ids.map((id, i) => {
       const [x, y, w, h] = cell(i);
-      // k: size on screen (friends are small). down, aim: the controls. n: ticks played.
-      // d0, a0: last controls in the log. got: ticks received from a friend. fin: their final score.
+      // k: size on screen (friends are small). down: the two buttons. n: ticks played.
+      // got: ticks received from a friend. fin: their final score.
       return {
         id,
         sim: new Sim(seed, i),
@@ -38,11 +38,8 @@ class PanelGame {
         h,
         k: n > 2 && i ? h / (H - 24) : 1,
         down: [false, false],
-        aim: null,
         n: 0,
         log: [],
-        d0: 0,
-        a0: null,
         got: 0,
         roll: false,
         fin: null,
@@ -59,7 +56,6 @@ class PanelGame {
     const q = this.p.find((p) => p.id === player);
     if (!q) return;
     q.down[btn] = down;
-    if (down) q.aim = null;
     if (down && this.state === 'play') {
       const d = btn ? 1 : -1;
       q.sim.press(d);
@@ -75,20 +71,9 @@ class PanelGame {
     const q = this.p.find((p) => p.id === player);
     return x > q.x + q.w / 2 ? 1 : 0;
   }
-  // Mouse or finger position, measured from the middle of the panel.
-  aim(player, x) {
-    const q = this.p.find((p) => p.id === player);
-    q.aim = Math.round(x - q.x - q.w / 2);
-  }
-  // One tick of a panel played here. Online, every change of the controls is also written to q.log as
-  // [tick number, what, value], where what is 0 = direction keys, 1 = mouse position, 2 = a single press.
+  // One tick of a panel played here. Online, each press is written to q.log as [tick number, 2, direction] by key().
   run(q, dt) {
-    const d = (q.down[1] ? 1 : 0) - (q.down[0] ? 1 : 0);
-    if (this.me !== null) {
-      if (d !== q.d0) q.log.push([q.n, 0, (q.d0 = d)]);
-      if (q.aim !== q.a0) q.log.push([q.n, 1, (q.a0 = q.aim)]);
-    }
-    q.sim.step(dt, d, q.aim);
+    q.sim.step(dt);
     q.n++;
   }
   // ---------- online ----------
@@ -101,13 +86,8 @@ class PanelGame {
     if (!q.roll) return this.state === 'end' && q.fin !== null ? q.sim.idle(dt) : undefined;
     Snd.quiet = true;
     for (let k = ready > 120 ? 6 : ready > 30 ? 2 : 1; k > 0 && q.n < q.got; k--) {
-      while (q.log.length && q.log[0][0] <= q.n) {
-        const [, what, v] = q.log.shift();
-        if (what === 0) q.d0 = v;
-        else if (what === 1) q.a0 = v;
-        else q.sim.press(v);
-      }
-      q.sim.step(dt, q.d0, q.a0);
+      while (q.log.length && q.log[0][0] <= q.n) q.sim.press(q.log.shift()[2]);
+      q.sim.step(dt);
       q.n++;
     }
     Snd.quiet = false;
@@ -124,12 +104,7 @@ class PanelGame {
     if (!q || !Array.isArray(m.log)) return;
     q.got = clamp(m.n | 0, q.got, STEPS + 2);
     if (Number.isFinite(m.fin)) q.fin = m.fin;
-    for (const e of m.log)
-      q.log.push([
-        e[0] | 0,
-        e[1],
-        e[1] === 1 && e[2] === null ? null : e[1] === 1 ? Number(e[2]) || 0 : Math.sign(Number(e[2]) || 0),
-      ]);
+    for (const e of m.log) if (Array.isArray(e) && e[1] === 2) q.log.push([e[0] | 0, 2, Math.sign(Number(e[2]) || 0)]);
   }
   drop(player) {
     const q = this.p.find((p) => p.id === player);
@@ -197,19 +172,17 @@ class PanelGame {
       if (!ready || !this.mine(q)) continue;
       const mouse = opt.ctl === 'mouse' && q === this.p[0],
         y = q.y + q.h - 62;
-      if (IS_TOUCH && !this.aims) {
+      if (IS_TOUCH) {
         caption(c, '◀ dabao', q.x + 24, y, { fill: '#fff' });
         caption(c, 'dabao ▶', q.x + q.w - 24, y, { align: 'right', fill: '#fff' });
       } else
         caption(
           c,
-          IS_TOUCH
-            ? 'Ungli se khiskao'
-            : mouse
-              ? this.mouseHelp
-              : many && this.me === null
-                ? PANEL_KEYS[this.players.indexOf(q.id)].join(' / ')
-                : 'A / D  ya  ← / →',
+          mouse
+            ? this.mouseHelp
+            : many && this.me === null
+              ? PANEL_KEYS[this.players.indexOf(q.id)].join(' / ')
+              : 'A / D  ya  ← / →',
           q.x + q.w / 2,
           y,
           { align: 'center', size: 28, fill: '#fff' },

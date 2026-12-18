@@ -79,7 +79,7 @@ h1 {
   position: absolute;
   left: 0;
   right: 0;
-  top: 136px;
+  top: 128px;
   text-align: center;
   color: #fff;
   font-size: 27px;
@@ -126,9 +126,6 @@ button:focus-visible {
 }
 .comic:nth-child(2) {
   transform: rotate(1.1deg) translateY(8px);
-}
-.comic:nth-child(3) {
-  transform: rotate(-0.8deg) translateY(-3px);
 }
 .comic:hover,
 .comic:focus-visible {

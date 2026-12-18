@@ -102,10 +102,7 @@ const layer = (w, h, fn) => {
 // ---------- images ----------
 const asset = (p) => (window.FILES ? window.FILES[p] : p); // build.py packs every file into the page
 const IMG = {};
-const IMAGES =
-  'auto plane kite satellite penguin ufo cow eagle balloon biscuit saturn mountain temple scooter rocket helicopter cloud astronaut star truck palm'.split(
-    ' ',
-  );
+const IMAGES = ['balloon']; // assets/img: the only picture the games still draw (a kid's balloon at the wedding)
 const loadImages = () =>
   Promise.all(
     IMAGES.map(
@@ -122,17 +119,6 @@ const loadImages = () =>
     ),
   );
 function img(c, n, x, y, s, flip, rot = 0) {
-  if (n === 'moon') {
-    S(c, ell(x, y, s * 0.4), '#e9e6f2', 5, 14);
-    for (const [a, b, r] of [
-      [-0.14, -0.12, 0.08],
-      [0.12, 0.02, 0.1],
-      [-0.08, 0.17, 0.06],
-      [0.1, -0.22, 0.045],
-    ])
-      S(c, ell(x + a * s, y + b * s, r * s), '#c5c0d6', 3, 0);
-    return;
-  }
   if (!IMG[n]) return;
   c.save();
   c.translate(x, y);
@@ -145,13 +131,9 @@ function img(c, n, x, y, s, flip, rot = 0) {
 // ---------- sound ----------
 // What each voice clip says, shown as a subtitle while it plays.
 const LINES = {
-  'do-saal-ka-ghee': 'Saif: "Aapko gauravshali Govardhan ghee ke saath do saal ka bhandar milega!"',
-  'ghee-waah-waah': '"Waah! Waah!"',
   'abe-sale': '"Abe saale!"',
   'apni-aukaat': '"Apni aukaat mein raha karo!"',
-  'grout-bhar-denge': 'Mistri: "Usmein grout bhar denge!"',
   'money-follows-my-brother': '"Money follows my brother!"',
-  'penguin-mountains': '"...heading straight towards the mountains."',
   'nana-patekar-laugh': '"Hahahaha!"',
 };
 const Snd = {
@@ -168,9 +150,8 @@ const Snd = {
   // Every frame: fade the background down quickly when a voice starts, and back up gently after it.
   level(dt) {
     this.duck = lerp(this.duck, this.talking ? 0.2 : 1, 1 - Math.exp(-dt * (this.talking ? 25 : 4)));
-    for (const a of [this.music, ...Object.values(this.loops)]) if (a) a.volume = clamp(a.base * this.duck, 0, 1);
+    if (this.music) this.music.volume = clamp(this.music.base * this.duck, 0, 1);
   },
-  loops: {},
   // One <audio> element plays one sound at a time, so each sound keeps up to 4 copies. This returns a free copy,
   // or null if all 4 are busy (then that one hit is simply silent).
   el(n) {
@@ -228,25 +209,7 @@ const Snd = {
     this.music = a;
     if (!this.muted) a.play().catch(() => {});
   },
-  // A continuous sound that can change while it plays (bus engine, chai pouring).
-  loop(n, on, vol = 0.4, rate = 1) {
-    let a = this.loops[n];
-    if (!on || this.muted) {
-      if (a) a.pause();
-      return;
-    }
-    if (!a) {
-      a = this.loops[n] = new Audio(asset(`assets/audio/${n}.mp3`));
-      a.loop = true;
-      a.preservesPitch = false;
-    }
-    a.base = vol;
-    a.volume = vol * this.duck;
-    a.playbackRate = clamp(rate, 0.5, 2.5);
-    if (a.paused) a.play().catch(() => {});
-  },
   hush() {
-    for (const a of Object.values(this.loops)) a.pause();
     if (this.voice) this.voice.pause();
   },
   mute(m) {
@@ -259,7 +222,7 @@ const Snd = {
 };
 
 // ---------- comic effects ----------
-// Short-lived effects: comic words, puffs of dust, chai drops, flying notes. Add one and forget it: each has a
+// Short-lived effects: comic words, puffs of dust, flying notes. Add one and forget it: each has a
 // lifetime and removes itself. Only for looks, so it may use Math.random(). The rules must use rng(seed) instead.
 class Fx {
   constructor() {
@@ -288,19 +251,6 @@ class Fx {
       });
     }
   }
-  drops(x, y, n = 3, col = '#b5651d') {
-    for (let i = 0; i < n; i++)
-      this.add({
-        k: 'drop',
-        x,
-        y,
-        vx: (Math.random() - 0.5) * 260,
-        vy: -120 - Math.random() * 180,
-        r: 3 + Math.random() * 4,
-        col,
-        life: 0.45,
-      });
-  }
   step(dt) {
     this.shake = Math.max(0, this.shake - dt * 40);
     for (const p of this.a) {
@@ -317,7 +267,6 @@ class Fx {
     for (const p of this.a) {
       const f = p.t / p.life;
       if (p.k === 'puff') S(c, ell(p.x, p.y, p.r * (1 - f)), p.col, 3, 0);
-      else if (p.k === 'drop') S(c, ell(p.x, p.y, p.r), p.col, 1.5, 0);
       else if (p.k === 'note') {
         c.save();
         c.translate(lerp(p.x0, p.x1, ease(f)), lerp(p.y0, p.y1, f) - Math.sin(f * Math.PI) * 90);

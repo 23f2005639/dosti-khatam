@@ -8,7 +8,6 @@ Read this once, then open the files in the order of the table. No framework. The
 index.html   the page: one <canvas> for the game, plus normal HTML for menus
    main.js   decides what is on screen, reads keys/mouse/touch, runs the clock
       |
-      |-- AdjustGame (adjust.js)               bus: everyone shares one bench
       |-- PanelGame  (panels.js)               split screen shell
       |      '-- PairSim (pair.js)             one per player
       |-- FpsGame    (fps.js)                  3D Holi shooter, its own input and bots
@@ -21,7 +20,6 @@ core.js, people.js                             drawing, sound, characters: used 
 |---|---|
 | `core.js` | Small tools: maths, repeatable random numbers, ink-style drawing, sound, comic effects |
 | `people.js` | Every character, drawn from a table of settings (`WHO`) |
-| `adjust.js` | Thoda Adjust Karo. `SeatSim` is the rules, `AdjustGame` is what you see and hear |
 | `panels.js` | The 60-second clock, split screen, and online replays for Pair Chhuo |
 | `pair.js` | Pair Chhuo |
 | `campus.js` | The real Takshashila campus map, made by `campus.py` from OpenStreetMap |
@@ -32,8 +30,9 @@ core.js, people.js                             drawing, sound, characters: used 
 
 ## Five ideas that explain most of it
 
-1. **One page size.** Everything is drawn on a 1280 x 720 page. `fit()` stretches it to the real screen.
-2. **Rules and drawing are separate.** `SeatSim` knows nothing about the screen. That lets a test play 800 bus rounds in seconds.
+1. **One page size.** Everything is drawn on a 1280 x 720 page. `fit()` stretches it to the real screen. Only the shooter's
+   3D picture (`#gl`) goes past it, to fill wide phones; its overlay stays on the page.
+2. **Rules and drawing are separate.** `PairSim` knows nothing about the screen. That lets a test play hundreds of rounds in seconds.
 3. **Fixed steps.** The rules always move 1/120 of a second at a time. A slow laptop draws fewer pictures, but plays the same game.
 4. **Seeds.** `rng(seed)` gives the same "random" numbers for the same seed, so players taking turns get the same course.
 5. **Every game has the same methods.** `step`, `draw`, `key`, `done`, `results`. `main.js` never needs to know which game is running.
@@ -48,8 +47,6 @@ core.js, people.js                             drawing, sound, characters: used 
 Every phone and laptop talks only to our server, which passes messages between P1 (the host) and the friends. A room is
 just a mailbox in the server's memory; the host's browser runs the match.
 
-- **Bus:** everyone pushes everyone, so there must be one truth. P1's laptop runs the rules and sends the bench 30 times a second.
-  The others send only "button down" and "button up".
 - **Pair Chhuo:** players never touch each other, so each laptop plays its own panel with no delay and sends a log of its
   buttons. The others replay that log with the same seed and get the same result, about 0.1 s later.
 - **Hostel vs Day Scholar:** everyone moves their own body and judges their own shots, and sends their position 20 times a
@@ -63,8 +60,6 @@ All of them need the same code on every device. `build.py` gives each build a fi
 | I want to... | Change |
 |---|---|
 | make rounds longer | `ROUND_SECS` in `panels.js` |
-| make a bus character stronger | `STATS` in `adjust.js`, then run `tests/balance.mjs` |
-| make the computer players easier | the `0.62` in `SeatSim.think()` |
 | make the shooter slower or faster | `FP` in `fps.js` (`BODY`, `HEAD`, `GOAL`, `TIME`), then `npm run fps` |
 | make the bots easier | `BOT` in `fps.js` (reaction time, turn speed, aim wobble) |
 | change a power | `HERO` in `fps.js`, and `BUS` for the 8:10 bus |

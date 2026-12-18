@@ -1,5 +1,5 @@
-// Real online rooms between separate browsers through the room server (started here): 3 players, the bus and the
-// shaadi game, people leaving. The shooter has its own online test in fps.mjs. GAME_URL=https://... tests the live site.
+// Real online rooms between separate browsers through the room server (started here): 3 players in Pair Chhuo,
+// people leaving. The shooter has its own online test in fps.mjs. GAME_URL=https://... tests the live site.
 import { chromium, firefox } from 'playwright';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +38,7 @@ const host = async (i) => {
   await A.click('#s-m button[data-v="online"]');
   await A.click('#go');
 };
-await host(2);
+await host(1);
 await A.waitForFunction(() => Net.role && !Net.status, null, { timeout: 20000 });
 const code = await A.evaluate(() => Net.code);
 for (const p of [B, D]) {
@@ -81,38 +81,37 @@ await wait(20000);
 await shot(D, 'pair-guest');
 same('pair: same result on all 3', await over());
 await both(() => clearInterval(bot));
-// bus: host goes to the menu, room stays open
+// host goes to the menu, room stays open; in round two a friend leaves
 await A.click('#o-menu');
 await B.waitForFunction(() => scene === 'lobby');
 ok('guests wait while host picks', true);
-await host(0);
+await host(1);
 ok('same room kept', await A.evaluate((c) => Net.code === c && Net.n === 3, code));
 await A.click('#l-go');
 for (const p of P) await p.waitForFunction(() => game?.state === 'play');
-await B.keyboard.down('KeyA');
-await A.waitForFunction(() => game.sim.b.find((p) => p.human === 1)?.charging, null, { timeout: 3000 });
-await B.waitForFunction(() => game.sim.b.find((p) => p.human === 1)?.charging);
-await shot(B, 'bus-guest');
-await shot(A, 'bus-host');
-ok("bus: friend's button reaches the host and comes back", true);
-await B.keyboard.up('KeyA');
-const pos = await both(() => game.sim.b.map((p) => [p.id, Math.round(p.x)]));
-console.log('     seats', JSON.stringify(pos));
 await b[2].close();
 P.pop();
-await A.waitForFunction(() => !game.players.includes(2), null, { timeout: 15000 });
-ok('bus: friend leaves, computer takes the seat', await A.evaluate(() => !game.sim.b.some((p) => p.human === 2)));
-const t0 = Date.now();
-while (Date.now() - t0 < 200000 && (await A.evaluate(() => scene === 'play'))) {
-  for (const p of P) {
-    await p.keyboard.down('KeyA');
-  }
-  await wait(500 + Math.random() * 300);
-  for (const p of P) await p.keyboard.up('KeyA');
-  await wait(300);
-}
+await both(() => {
+  const me = game.p[0];
+  window.bot = setInterval(() => {
+    if (!game || game.state !== 'play') return;
+    const g = me.sim.g.find((g) => g.st === 'come' && g.id !== 'kid' && Math.abs(g.hit - me.sim.t) < 0.06);
+    if (g) {
+      game.key(me.id, g.side > 0 ? 1 : 0, true);
+      game.key(me.id, g.side > 0 ? 1 : 0, false);
+    }
+  }, 15);
+});
+ok(
+  'friend leaves: their panel stops on both',
+  (await both(() => new Promise((r) => {
+    const t = setInterval(() => game.p.find((q) => q.id === 2)?.left && (clearInterval(t), r(true)), 100);
+    setTimeout(() => r(false), 15000);
+  }))).every(Boolean),
+);
 const r = await over();
-ok('bus: same result on both', r[0] === r[1], r[0]);
+ok('pair: same result on both after a friend left', r[0] === r[1], r[0]);
+await both(() => clearInterval(bot));
 await A.click('#again');
 await B.waitForFunction(() => scene === 'play');
 await wait(1000);

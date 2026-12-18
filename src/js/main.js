@@ -4,20 +4,12 @@ const $ = (id) => document.getElementById(id);
 const cv = $('cv'),
   ctx = cv.getContext('2d'),
   stage = $('stage');
-// The three games as the menu knows them. `how` is the text on the setup page (the shooter writes its own).
+// The two games as the menu knows them. `how` is the text on the setup page (the shooter writes its own).
 const GAMES = [
-  {
-    id: 'adjust',
-    name: 'Thoda Adjust Karo',
-    bgm: 'bgm-adjust',
-    how: 'Dabaye rakho: kamar mein zor bharta hai. Chhodo: dhakka! Dhakka udhar jaata hai jidhar arrow hai. Khaali jagah pe maara toh khud gir jaoge.',
-    together: 'Ek hi seat pe',
-    turnWord: 'Jitne zyada giraye, utna accha. Khud mat girna.',
-  },
   {
     id: 'fps', // fps.js: a 3D first-person Holi fight, 1v1 or 2v2, with bots or online
     name: 'Hostel vs Day Scholar',
-    bgm: 'bgm-chai',
+    bgm: 'bgm-fps',
   },
   {
     id: 'pair',
@@ -120,34 +112,6 @@ const wall = () =>
 // The comic covers are drawn with the same characters as the games.
 const COVERS = [
   (c) => {
-    // squashed on the seat
-    c.fillStyle = '#58c4b4';
-    c.fillRect(0, 0, 336, 448);
-    c.fillStyle = '#ffd9a0';
-    c.fill(box(22, 104, 292, 120, 20));
-    L(c, box(22, 104, 292, 120, 20), 12);
-    L(c, box(22, 104, 292, 120, 20), 5, '#e9edf2');
-    S(c, box(-10, 226, 356, 120, 20), '#c8332b', 5, 0);
-    c.save();
-    c.translate(168, 346);
-    c.scale(0.9, 0.9);
-    S(c, box(-210, -6, 420, 44, 12), '#e0483c', 5, 8);
-    c.save();
-    c.translate(-128, 0);
-    sitter(c, 'aunty', { lean: 0.1, sq: 1, hip: 12, face: { eyes: 'angry', mouth: 'grit', look: 1, red: 0.4 } });
-    c.restore();
-    c.save();
-    c.translate(132, 0);
-    sitter(c, 'saif', { lean: -0.12, sq: 0.4, hip: -24, face: { eyes: 'happy', mouth: 'smile', look: -1 } });
-    c.restore();
-    c.save();
-    c.translate(0, -14);
-    c.scale(0.8, 1.06);
-    sitter(c, 'chintu', { sq: 1, arms: 1, face: { eyes: 'wide', mouth: 'yell', red: 0.5, sweat: true } });
-    c.restore();
-    c.restore();
-  },
-  (c) => {
     // Holi on campus: pink hostel side against green day-scholar side
     c.fillStyle = TEAM[0].col;
     c.fillRect(0, 0, 336, 448);
@@ -217,7 +181,6 @@ const COVERS = [
   },
 ];
 const TITLES = [
-  ['THODA', 'ADJUST KARO'],
   ['HOSTEL vs', 'DAY SCHOLAR'],
   ['PAIR', 'CHHUO'],
 ];
@@ -232,7 +195,7 @@ function coverCanvas(i, w) {
   COVERS[i](c);
   const [a, b] = TITLES[i];
   txt(c, a, 14, 58, 52, { align: 'left', fill: '#ffe01b', stroke: 12 });
-  txt(c, b, 14, 104, i < 2 ? 44 : 56, { align: 'left', fill: '#fff', stroke: 12 });
+  txt(c, b, 14, 104, i === 0 ? 44 : 56, { align: 'left', fill: '#fff', stroke: 12 });
   c.fillStyle = '#e8262c';
   c.fillRect(0, 416, 336, 32);
   L(
@@ -243,7 +206,7 @@ function coverCanvas(i, w) {
     }),
     4,
   );
-  txt(c, ['1 se 4 players', '3D · 1v1 ya 2v2 · bots ya online', 'Split screen ya baari-baari'][i], 12, 439, 19, {
+  txt(c, ['3D · 1v1 ya 2v2 · bots ya online', 'Split screen ya baari-baari'][i], 12, 439, 19, {
     align: 'left',
     font: '"Baloo 2"',
     weight: 800,
@@ -330,10 +293,9 @@ function paintSetup() {
   if (G.id === 'fps') return paintFps();
   legend('f-n', 'Kitne players?');
   legend('f-c', 'P1 ka control?');
-  const adj = G.id === 'adjust',
-    tooMany = !adj && opt.n > 2,
+  const tooMany = opt.n > 2,
     mode = tooMany ? 'turns' : opt.mode;
-  opt.real = opt.mode === 'online' ? 'online' : opt.n === 1 && !adj ? 'turns' : mode;
+  opt.real = opt.mode === 'online' ? 'online' : opt.n === 1 ? 'turns' : mode;
   $('s-name').textContent = G.name;
   $('s-how').textContent = G.how;
   pick(
@@ -349,16 +311,11 @@ function paintSetup() {
   pickCtl($('s-c'), paintSetup);
   $('f-c').hidden = IS_TOUCH || opt.real === 'online'; // online, everyone picks their own in the room
   const here =
-    opt.n === 1 && !adj
+    opt.n === 1
       ? [['turns', 'Akele', 'apna record todo']]
       : [
-          [
-            'together',
-            adj ? (opt.n === 1 ? 'Match' : 'Ek saath') : 'Split screen',
-            adj ? 'pehle 3 round jeeto' : 'sirf 2 players',
-            tooMany,
-          ],
-          ['turns', opt.n === 1 ? 'Survival' : 'Baari-baari', adj ? 'kaun zyada giraata hai' : 'ek ke baad ek'],
+          ['together', 'Split screen', 'sirf 2 players', tooMany],
+          ['turns', 'Baari-baari', 'ek ke baad ek'],
         ];
   pick(
     $('s-m'),
@@ -370,14 +327,10 @@ function paintSetup() {
     paintSetup,
   );
   let k = '';
-  if (opt.real === 'turns')
-    k = adj
-      ? `Button: ${keyTag(0, 'A')} (ya Space)`
-      : `Buttons: ${keyTag(0, 'A')} ${keyTag(0, 'D')} ya ${keyTag(0, '←')} ${keyTag(0, '→')}`;
-  else if (adj) k = Array.from({ length: opt.n }, (_, i) => `P${i + 1} ${keyTag(i, ADJ_KEYS[i][1])}`).join(' &nbsp; ');
+  if (opt.real === 'turns') k = `Buttons: ${keyTag(0, 'A')} ${keyTag(0, 'D')} ya ${keyTag(0, '←')} ${keyTag(0, '→')}`;
   else k = `P1 ${keyTag(0, 'A')} ${keyTag(0, 'D')} &nbsp; P2 ${keyTag(1, '←')} ${keyTag(1, '→')}`;
   if (opt.ctl === 'mouse') {
-    const m = `P1 ${keyTag(0, G.id === 'chai' ? 'mouse hilao' : G.id === 'pair' ? 'left / right click' : 'click dabaye rakho')}`;
+    const m = `P1 ${keyTag(0, 'left / right click')}`;
     k = opt.real === 'turns' ? m.slice(3) : [m, ...k.split(' &nbsp; ').slice(1)].join(' &nbsp; ');
   }
   if (opt.real === 'online') k = 'Dost apne laptop se judega. Agle screen pe room ka code milega.';
@@ -456,12 +409,7 @@ function play(o) {
   game?.stop?.();
   quality = qualityOf[G.id] ?? 1;
   fit();
-  game =
-    G.id === 'adjust'
-      ? new AdjustGame(o)
-      : G.id === 'fps'
-        ? new FpsGame({ ...o, fps: Net.playing ? Net.opts : null })
-        : new PairGame(o);
+  game = G.id === 'fps' ? new FpsGame({ ...o, fps: Net.playing ? Net.opts : null }) : new PairGame(o);
   held.clear();
   touches.clear();
   acc = 0;
@@ -471,7 +419,6 @@ function play(o) {
   show(null);
   document.activeElement?.blur();
   Snd.bgm(G.bgm, 0.32);
-  if (G.id === 'adjust') Snd.loop('busloop', true, 0.35);
 }
 // A game ended: hand over to the next player, or show the results page.
 function finish() {
@@ -515,7 +462,7 @@ function finish() {
 }
 function best(top) {
   // best score on this computer
-  if (opt.real === 'online' || G.id === 'fps' || (G.id === 'adjust' && opt.real !== 'turns')) return '';
+  if (opt.real === 'online' || G.id === 'fps') return '';
   try {
     const k = `dk-${G.id}`,
       old = JSON.parse(localStorage.getItem(k) || 'null');
@@ -540,11 +487,6 @@ function keyFor(code) {
   // -> [player, button]
   if (game.own) return null;
   const one = alone();
-  if (G.id === 'adjust') {
-    if (one !== null) return ADJ_KEYS.some((k) => k[0] === code) ? [one, 0] : null;
-    const i = ADJ_KEYS.findIndex((k) => k[0] === code);
-    return i >= 0 && i < game.players.length ? [game.players[i], 0] : null;
-  }
   const a = { KeyA: 0, KeyD: 1 }[code],
     b = { ArrowLeft: 0, ArrowRight: 1 }[code];
   if (a !== undefined) return [one ?? game.players[0], a];
@@ -574,7 +516,7 @@ addEventListener('keyup', (e) => {
 });
 // Release everything. Needed when the window loses focus, because the key-up event then never arrives.
 function letGo() {
-  for (const k of [...held.values(), ...touches.values()]) if (game && k[1] !== null) game.key(k[0], k[1], false);
+  for (const k of [...held.values(), ...touches.values()]) if (game) game.key(k[0], k[1], false);
   held.clear();
   touches.clear();
 }
@@ -588,27 +530,16 @@ cv.addEventListener('pointerdown', (e) => {
   const x = stageX(e),
     p = whose(e, x);
   if (p === null) return;
-  if (game.aims) {
-    touches.set(e.pointerId, [p, null]);
-    return game.aim(p, x);
-  }
   const k = [p, game.side(p, x)];
   touches.set(e.pointerId, k);
   game.key(k[0], k[1], true);
-});
-addEventListener('pointermove', (e) => {
-  if (scene !== 'play' || !game.aims) return;
-  const t = touches.get(e.pointerId),
-    x = stageX(e),
-    p = t ? t[0] : e.pointerType === 'mouse' ? whose(e, x) : null;
-  if (p !== null && !paused) game.aim(p, x);
 });
 for (const t of ['pointerup', 'pointercancel'])
   addEventListener(t, (e) => {
     const k = touches.get(e.pointerId);
     if (!k) return;
     touches.delete(e.pointerId);
-    if (game && k[1] !== null) game.key(k[0], k[1], false);
+    if (game) game.key(k[0], k[1], false);
   });
 addEventListener('contextmenu', (e) => e.preventDefault());
 function pause(on) {
@@ -624,7 +555,6 @@ function pause(on) {
   } else {
     document.activeElement?.blur();
     game.resume?.();
-    if (G.id === 'adjust') Snd.loop('busloop', true, 0.35);
   }
 }
 // You switched to another window: pause, unless friends are still playing online.
@@ -658,7 +588,6 @@ $('c-ok').onclick = menu;
 $('b-mute').onclick = () => {
   Snd.mute(!Snd.muted);
   $('b-mute').classList.toggle('off', Snd.muted);
-  if (!Snd.muted && scene === 'play' && G.id === 'adjust' && !paused) Snd.loop('busloop', true, 0.35);
   if (scene === 'play') $('b-mute').blur();
 };
 addEventListener('pointerdown', () => {
@@ -835,7 +764,7 @@ function frame(now) {
     drawWin(ctx, winT);
   } else ctx.drawImage(wall(), 0, 0);
   if (Snd.talking && LINES[Snd.said] && (scene === 'play' || scene === 'over'))
-    caption(ctx, LINES[Snd.said], W / 2, game && G.id === 'adjust' ? 612 : 668, {
+    caption(ctx, LINES[Snd.said], W / 2, 668, {
       align: 'center',
       size: 27,
       fill: '#fff',
@@ -860,7 +789,6 @@ async function boot() {
   Snd.preload([
     'boing',
     'whoosh',
-    'hit',
     'thud',
     'tick',
     'go',

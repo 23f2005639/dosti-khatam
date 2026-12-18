@@ -155,7 +155,7 @@ const Net = {
     this.conns.forEach((c, i) => c.send({ k: 'room', you: i + 1, n: this.n, busy: this.inGame }));
     if (scene === 'lobby') paintLobby();
   },
-  // A friend is gone. Mid-game the others play on: the computer takes their seat, or their panel stops.
+  // A friend is gone. Mid-game the others play on: in the shooter a bot takes over, in Pair Chhuo their panel stops.
   lost(c) {
     const i = this.conns.indexOf(c);
     if (i < 0) return;
