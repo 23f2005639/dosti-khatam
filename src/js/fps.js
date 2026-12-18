@@ -1346,7 +1346,7 @@ class FpsGame {
       const canvas = document.createElement('canvas');
       canvas.id = 'gl';
       canvas.style.display = 'none';
-      stage.insertBefore(canvas, cv);
+      document.body.insertBefore(canvas, stage); // behind the stage, not in it: the stage clips to 16:9 and phones are wider
       const renderer = new T3.WebGLRenderer({ canvas, antialias: !IS_TOUCH, powerPreference: 'high-performance' }),
         gl = renderer.getContext(),
         name = gl.getParameter(gl.RENDERER), // Chrome hides the chip's name behind "WebKit WebGL"; Firefox does not
@@ -1464,6 +1464,7 @@ class FpsGame {
     for (const off of this.offs) off();
     this.offs = [];
     if (document.pointerLockElement) document.exitPointerLock();
+    stage.style.boxShadow = '';
     if (!this.res) return;
     this.res.canvas.style.display = 'none';
     for (const f of this.F) f.look?.remove();
@@ -2021,8 +2022,8 @@ class FpsGame {
       const r = cv.getBoundingClientRect();
       return [(e.clientX - r.left) / stage.s, (e.clientY - r.top) / stage.s];
     };
-    this.on(cv, 'pointerdown', (e) => {
-      if (!live() || e.pointerType === 'mouse') return;
+    this.on(window, 'pointerdown', (e) => {
+      if (!live() || e.pointerType === 'mouse' || (e.target !== cv && e.target !== this.res?.canvas)) return;
       const [x, y] = pt(e),
         b = BTN.find(([, bx, by, r]) => Math.hypot(x - bx, y - by) < r + 12);
       let kind = b ? b[0] : x < W * 0.42 && y > 120 ? 'stick' : 'look';
@@ -2057,11 +2058,6 @@ class FpsGame {
     };
     this.on(window, 'pointerup', up);
     this.on(window, 'pointercancel', up);
-    // more room on a phone: full screen, sideways (both may be refused, that is fine)
-    document.documentElement
-      .requestFullscreen?.()
-      .then(() => screen.orientation?.lock?.('landscape'))
-      .catch(() => {});
   }
   look(dx, dy) {
     const f = this.mine;
@@ -2078,7 +2074,18 @@ class FpsGame {
     c.clearRect(0, 0, W, H);
     if (!this.ready) return this.loading(c);
     this.render(dt);
+    this.veil = '';
     this.hud(c, dt);
+    if (this.veil !== this.veilOn) stage.style.boxShadow = (this.veilOn = this.veil) && `0 0 0 3000px ${this.veil}`;
+  }
+  // A wash over the whole picture. The page canvas is only 16:9, so on a wider screen the stage's shadow covers the rest of the 3D.
+  wash(c, col, a) {
+    c.save();
+    c.globalAlpha = a;
+    c.fillStyle = col;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+    this.veil = `color-mix(in srgb, ${col} ${a * 100}%, transparent)`;
   }
   loading(c) {
     c.fillStyle = '#17122b';
@@ -2094,11 +2101,21 @@ class FpsGame {
   render(dt) {
     const R = this.res,
       k = Math.min(stage.k, R.soft ? 0.6 : IS_TOUCH ? 1.1 : 1.6),
-      w = Math.round(W * k),
-      h = Math.round(H * k),
+      // the 3D fills the whole screen, also where it is wider (phones) or taller than the 16:9 stage; vw, vh in stage units
+      vw = Math.max(W, innerWidth / stage.s),
+      vh = Math.max(H, innerHeight / stage.s),
+      w = Math.round(vw * k),
+      h = Math.round(vh * k),
       f = this.mine,
       cam = this.cam;
-    if (R.canvas.width !== w || R.canvas.height !== h) R.renderer.setSize(w, h, false);
+    if (this.sized !== `${w} ${h} ${vw}`) {
+      this.sized = `${w} ${h} ${vw}`;
+      R.renderer.setSize(w, h, false);
+      Object.assign(R.canvas.style, { width: `${innerWidth}px`, height: `${innerHeight}px` });
+      cam.aspect = vw / vh;
+      cam.fov = (Math.atan(Math.tan((34 * Math.PI) / 180) * (vh / H)) * 360) / Math.PI; // the 16:9 middle sees what it always did
+      cam.updateProjectionMatrix();
+    }
     for (const o of this.F)
       if (o.look) {
         o.look.update(dt, o.spd, o.air);
@@ -2215,8 +2232,7 @@ class FpsGame {
       c.restore();
     }
     if (f.stun > 0 && f.alive) {
-      c.fillStyle = 'rgba(40,40,60,0.35)';
-      c.fillRect(0, 0, W, H);
+      this.wash(c, '#28283c', 0.35);
       bold('WARDEN NE PAKDA! hil nahi sakte', W / 2, 460, 34, { stroke: 6 });
     }
     if (!f.alive && this.state !== 'end') this.dead(c, f);
@@ -2324,19 +2340,16 @@ class FpsGame {
     c.save();
     c.globalAlpha = 0.5;
     if (stick) {
-      S(c, ell(stick.x0, stick.y0, 70), 'rgba(255,255,255,0.25)', 3, 0);
-      S(c, ell(stick.x0 + this.input.joy[0] * 70, stick.y0 + this.input.joy[1] * 70, 30), '#fff', 3, 0);
-    } else txt(c, 'yahan angootha: chalo', 200, H - 60, 22, { font: '"Baloo 2"', weight: 800, stroke: 4 });
+      const sx = Math.max(40, stick.x0); // a thumb out at the edge of a long phone is past this canvas: show the stick at its edge
+      S(c, ell(sx, stick.y0, 70), 'rgba(255,255,255,0.25)', 3, 0);
+      S(c, ell(sx + this.input.joy[0] * 70, stick.y0 + this.input.joy[1] * 70, 30), '#fff', 3, 0);
+    } else txt(c, 'yahan angootha: chalo', 200, H - 112, 22, { font: '"Baloo 2"', weight: 800, stroke: 4 }); // above the josh bar
     c.restore();
   }
   dead(c, f) {
     const by = this.killer,
       left = Math.max(0, FP.RESPAWN - (this.clock - this.deadAt));
-    c.save();
-    c.globalAlpha = 0.25;
-    c.fillStyle = by ? TEAM[by.team].col : '#888';
-    c.fillRect(0, 0, W, H);
-    c.restore();
+    this.wash(c, by ? TEAM[by.team].col : '#888', 0.25);
     txt(c, 'RANG GAYE!', W / 2, 300, 96, { fill: by ? TEAM[by.team].col : '#fff' });
     if (by) txt(c, `${by.name} ne rang diya`, W / 2, 360, 34, { font: '"Baloo 2"', weight: 800, stroke: 6 });
     if (this.state === 'play') txt(c, `Wapas ${Math.ceil(left)}...`, W / 2, 420, 30, { font: '"Baloo 2"', weight: 800, stroke: 6, fill: '#ffe01b' });
@@ -2359,8 +2372,7 @@ class FpsGame {
     const f = this.mine,
       hero = HERO[f.hero],
       n = Math.ceil(4.5 - this.stT);
-    c.fillStyle = 'rgba(23,18,43,0.7)';
-    c.fillRect(0, 0, W, H);
+    this.wash(c, INK, 0.7);
     S(c, box(150, 70, 980, 470, 18), '#fffbe9', 5, 0);
     txt(c, 'HOLI HAI!', W / 2, 150, 72, { fill: '#ff3d8b' });
     const lines = [
@@ -2372,8 +2384,9 @@ class FpsGame {
     S(c, box(200, 320, 880, 190, 14), TEAM[f.team].col, 3, 0);
     txt(c, `Tum ho ${f.name}`, W / 2, 368, 40, { font: '"Baloo 2"', weight: 800, stroke: 6 });
     txt(c, hero.tag, W / 2, 400, 22, { font: '"Baloo 2"', weight: 700, stroke: 4 });
-    txt(c, `E · ${hero.e.name}: ${hero.e.text}`, W / 2, 442, 22, { font: '"Baloo 2"', weight: 800, stroke: 4, fill: '#ffe01b' });
-    txt(c, `Q · ${hero.q.name}: ${hero.q.text}`, W / 2, 476, 22, { font: '"Baloo 2"', weight: 800, stroke: 4, fill: '#ffe01b' });
+    const power = { font: '"Baloo 2"', weight: 800, stroke: 4, fill: '#ffe01b', max: 850 };
+    txt(c, `E · ${hero.e.name}: ${hero.e.text}`, W / 2, 442, 22, power);
+    txt(c, `Q · ${hero.q.name}: ${hero.q.text}`, W / 2, 476, 22, power);
     if (n <= 3 && n > 0) txt(c, String(n), W / 2, 650, 110, { fill: '#ffe01b' });
   }
   ending(c) {

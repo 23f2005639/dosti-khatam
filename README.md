@@ -19,7 +19,7 @@ Two games in one menu, for friends on one laptop or on up to 4 phones and laptop
 | Hostel vs Day Scholar (3D) | 1v1 or 2v2 with bots, or online up to 4 (empty places get bots) | `WASD`, mouse, `Space`, `R`, `E`, `Q`; on a phone, thumbs |
 | Pair Chhuo | 2 split screen, or 1 to 4 in turns | P1 `A` `D`, P2 `←` `→` |
 
-P1 can also pick the mouse. `Esc` pauses. On a phone, hold it sideways and tap your own part of the screen.
+P1 can also pick the mouse. `Esc` pauses. On a phone, hold it sideways and tap your own part of the screen: the first tap goes full screen (Android). iPhones have no full screen for websites: Share, then *Add to Home Screen*, and open it from there.
 
 Hostel vs Day Scholar is a Holi pichkari fight on DAVV's Takshashila campus in Indore: Mridul from the RNT hostel against Shreyas, a day scholar at IIPS. The arena uses the real names and directions (hostels in the west, IIPS in the east, Indian Coffee House north, the auditorium south) but squeezes about 500 m into 70 m. The map boards in the game show the real campus.
 

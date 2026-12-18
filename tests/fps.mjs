@@ -87,16 +87,33 @@ try {
       Object.assign(opt, { fmode: 1, fhow: 'bots' });
       paintSetup();
     });
-    await p.click('#go');
+    await p.tap('#go');
+    const full = p.waitForFunction(() => document.fullscreenElement, null, { timeout: 3000 });
+    ok('phone: a tap goes full screen', await full.then(() => true, () => false));
     await ready(p);
+    await p.waitForTimeout(300);
+    ok('phone: the intro dims the 3D past the 16:9 page too', await p.evaluate(() => stage.style.boxShadow.includes('3000px')));
     await p.evaluate(() => (game.stT = 5));
     await p.waitForTimeout(800);
+    // a long phone: the 3D reaches both screen edges, and a thumb out there still walks
+    const edge = await p.evaluate(() => {
+      const r = game.res.canvas.getBoundingClientRect();
+      return [r.left, r.right, innerWidth, cv.getBoundingClientRect().left, stage.style.boxShadow].map((v) => (v.toFixed ? Math.round(v) : v));
+    });
+    ok('phone: 3D fills the whole width', edge[0] <= 0 && edge[1] >= edge[2] && edge[3] > 20 && edge[4] === '', edge.join(','));
+    const cdp = await p.context().newCDPSession(p),
+      H0 = await p.evaluate(() => innerHeight * 0.8);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 4, y: H0 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 4, y: H0 - 60 }] });
+    await p.waitForTimeout(100);
+    const joy = await p.evaluate(() => game.input.joy[1]);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    ok('phone: thumb at the very edge walks', joy < -0.5, joy);
     // hold the fire button with a finger
     const at = await p.evaluate(() => {
       const r = cv.getBoundingClientRect();
       return [r.left + 1128 * stage.s, r.top + 548 * stage.s];
     });
-    const cdp = await p.context().newCDPSession(p);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at[0], y: at[1] }] });
     await p.waitForTimeout(600);
     const shot = await p.evaluate(() => [game.input.trigger, game.mine.mag]);

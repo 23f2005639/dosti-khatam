@@ -76,10 +76,10 @@ function txt(c, s, x, y, size, o = {}) {
   if (o.stroke !== 0) {
     c.strokeStyle = o.ink || INK;
     c.lineWidth = o.stroke || size * 0.2;
-    c.strokeText(s, x, y);
+    c.strokeText(s, x, y, o.max); // max: squeeze to this width if longer
   }
   c.fillStyle = o.fill || '#fff';
-  c.fillText(s, x, y);
+  c.fillText(s, x, y, o.max);
 }
 // A keyboard key drawn above a head; `down` pushes it in.
 function keycap(c, label, x, y, col, down) {

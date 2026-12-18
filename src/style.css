@@ -41,7 +41,13 @@ body {
   transform-origin: 0 0;
   overflow: hidden;
 }
-#gl, /* the shooter's 3D picture, under the page canvas */
+#gl {
+  /* the shooter's 3D picture: the whole screen, behind the stage and its page canvas */
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: block;
+}
 #cv {
   position: absolute;
   inset: 0;

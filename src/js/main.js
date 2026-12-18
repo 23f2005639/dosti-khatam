@@ -54,6 +54,16 @@ function fit() {
 }
 addEventListener('resize', fit);
 fit();
+// Phones: a tap goes full screen and sideways (browsers allow both only from a tap; either may be refused).
+// iPhones have no full screen for pages: Share > Add to Home Screen opens the game without the browser bars.
+if (IS_TOUCH)
+  addEventListener('click', () => {
+    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    document.documentElement
+      .requestFullscreen({ navigationUI: 'hide' })
+      .then(() => screen.orientation?.lock?.('landscape'))
+      .catch(() => {});
+  });
 
 // ---------- wall and covers ----------
 const wall = () =>
