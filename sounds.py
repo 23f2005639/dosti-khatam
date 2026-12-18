@@ -30,3 +30,15 @@ D, Fs, A = 293.7, 370, 440
 mix('tick.mp3', 0.45, [(0, tin())], 0.5)
 mix('go.mp3', 1.1, [(0, ge()), (0, tin(.6)), (0, santoor(D, .35)), (.03, santoor(A, .3)), (.06, santoor(2 * D, .25))], 0.65)
 mix('time.mp3', 2.1, [(0, ge()), (0, tin(.5)), (.18, tin(.5)), (.36, ge()), (.36, tin(.6))] + [(.36 + i * .09, santoor(f, .42)) for i, f in enumerate([D, Fs, A, 2 * D])], 0.7)
+
+# Holi fight (fps.js): a pichkari squirt and a wet splash, both from filtered noise.
+import random
+random.seed(7)
+def hiss(secs, lo, hi, g=1.0, decay=14):  # noise whose brightness slides from hi to lo (one-pole low-pass)
+    y, s = [], 0.0
+    for i in range(int(SR * secs)):
+        t = i / SR; k = 1 - math.exp(-TAU * (hi + (lo - hi) * min(1, t / secs)) / SR)
+        s += k * (random.uniform(-1, 1) - s); y.append(g * min(1, t / .004) * s * math.exp(-decay * t))
+    return y
+mix('squirt.mp3', 0.28, [(0, hiss(0.28, 900, 5200, 1, 16)), (0, ring(0.12, [(520, .25, 30)], 1))], 0.55)
+mix('splash.mp3', 0.5, [(0, hiss(0.5, 700, 2600, 1, 9)), (0, ring(0.25, [(95, .9, 18)], 1))], 0.6)

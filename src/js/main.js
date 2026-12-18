@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const cv = $('cv'),
   ctx = cv.getContext('2d'),
   stage = $('stage');
-// The three games as the menu knows them. `how` is the text on the setup page.
+// The three games as the menu knows them. `how` is the text on the setup page (the shooter writes its own).
 const GAMES = [
   {
     id: 'adjust',
@@ -15,12 +15,9 @@ const GAMES = [
     turnWord: 'Jitne zyada giraye, utna accha. Khud mat girna.',
   },
   {
-    id: 'chai',
-    name: 'Chai Taan Ke',
+    id: 'fps', // fps.js: a 3D first-person Holi fight, 1v1 or 2v2, with bots or online
+    name: 'Hostel vs Day Scholar',
     bgm: 'bgm-chai',
-    how: 'Glass ko dhaar ke neeche rakho. Jitni der chai glass mein, utni upar ketli: chhat, baadal, chaand. Biskut pakdo toh seedha upar.',
-    together: 'Split screen',
-    turnWord: '60 second. Sabse oonchi dhaar jeetegi.',
   },
   {
     id: 'pair',
@@ -40,7 +37,7 @@ const GAMES = [
 let scene = 'load',
   game = null,
   G = null,
-  opt = { n: 2, mode: 'together', ctl: 'keys' },
+  opt = { n: 2, mode: 'together', ctl: 'keys', fmode: 1, fteam: 0, fhow: 'bots', fdiff: 1 }, // f*: the shooter's choices
   turn = 0,
   scores = [],
   seed = 1,
@@ -150,45 +147,42 @@ const COVERS = [
     c.restore();
   },
   (c) => {
-    // arm past the moon
-    ['#0b0722', '#1c1b5e', '#2446a8', '#2f8fe0', '#5cc8f2', '#ffb347'].forEach((k, i) => {
-      c.fillStyle = k;
-      c.fillRect(0, i * 76, 336, 78);
+    // Holi on campus: pink hostel side against green day-scholar side
+    c.fillStyle = TEAM[0].col;
+    c.fillRect(0, 0, 336, 448);
+    c.fillStyle = TEAM[1].col;
+    c.beginPath();
+    c.moveTo(210, 0);
+    c.lineTo(336, 0);
+    c.lineTo(336, 448);
+    c.lineTo(120, 448);
+    c.fill();
+    const R = rng(7);
+    for (let i = 0; i < 26; i++) {
+      c.fillStyle = ['#ffd21f', '#2f8cff', '#ff7a1a', '#a64dff', '#fff'][i % 5];
+      c.beginPath();
+      c.arc(R() * 336, 130 + R() * 300, 4 + R() * 12, 0, TAU);
+      c.fill();
+    }
+    const jet = path((p) => {
+      p.moveTo(110, 300);
+      p.quadraticCurveTo(170, 230, 232, 286);
     });
-    c.fillStyle = '#fff';
-    for (let i = 0; i < 26; i++) c.fillRect((i * 97) % 336, (i * 41) % 190, 3, 3);
-    img(c, 'moon', 262, 150, 130);
-    img(c, 'penguin', 290, 300, 62);
-    img(c, 'cloud', 48, 290, 120);
-    img(c, 'plane', 60, 208, 84);
+    L(c, jet, 16);
+    L(c, jet, 9, '#2f8cff');
     c.save();
-    c.translate(168, 0);
-    c.scale(0.82, 0.82);
-    const s = new ChaiSim(3, 0);
-    tube(
-      c,
-      path((p) => {
-        p.moveTo(-60, 440);
-        p.bezierCurveTo(-190, 330, 110, 280, -66, 176);
-      }),
-      24,
-      WHO.chaiwala.skin,
-    );
-    const st = path((p) => {
-      p.moveTo(46, 176);
-      p.bezierCurveTo(52, 260, 96, 330, 92, 470);
-    });
-    L(c, st, 17);
-    L(c, st, 10, CHAI);
-    s.kettle(c, 0, 176);
-    c.translate(-30, 560);
-    sitterTop(c);
+    c.translate(84, 420);
+    walker(c, 'mridul', 1, { still: true, tilt: -0.08, face: { eyes: 'angry', mouth: 'yell' } });
     c.restore();
     c.save();
-    c.translate(168, 0);
-    c.scale(0.82, 0.82);
-    s.cup(c, 92, 524, 1);
-    S(c, ell(70, 512, 11), WHO.chaiwala.skin, 4, 0);
+    c.translate(262, 420);
+    walker(c, 'shreyas', -1, { still: true, tilt: 0.25, face: { eyes: 'wide', mouth: 'yell', red: 0.6 } });
+    c.restore();
+    c.save();
+    c.translate(236, 250);
+    c.rotate(0.12);
+    S(c, burst(58, 32), '#ffe01b', 4, 0);
+    txt(c, 'RANG!', 0, 12, 30, { fill: '#e8262c', ink: '#fff' });
     c.restore();
   },
   (c) => {
@@ -221,25 +215,9 @@ const COVERS = [
     c.restore();
   },
 ];
-function sitterTop(c) {
-  const w = WHO.chaiwala,
-    t = path((p) => {
-      p.moveTo(-70, 40);
-      p.bezierCurveTo(-78, -50, -60, -98, -36, -104);
-      p.lineTo(36, -104);
-      p.bezierCurveTo(60, -98, 78, -50, 70, 40);
-      p.closePath();
-    });
-  S(c, t, w.top, 5, 10);
-  clothes(c, w, t, 66, -104);
-  c.save();
-  c.translate(0, -136);
-  head(c, w, { eyes: 'happy', mouth: 'yell', look: 0.5 });
-  c.restore();
-}
 const TITLES = [
   ['THODA', 'ADJUST KARO'],
-  ['CHAI', 'TAAN KE'],
+  ['HOSTEL vs', 'DAY SCHOLAR'],
   ['PAIR', 'CHHUO'],
 ];
 function coverCanvas(i, w) {
@@ -253,7 +231,7 @@ function coverCanvas(i, w) {
   COVERS[i](c);
   const [a, b] = TITLES[i];
   txt(c, a, 14, 58, 52, { align: 'left', fill: '#ffe01b', stroke: 12 });
-  txt(c, b, 14, 104, i === 0 ? 44 : 56, { align: 'left', fill: '#fff', stroke: 12 });
+  txt(c, b, 14, 104, i < 2 ? 44 : 56, { align: 'left', fill: '#fff', stroke: 12 });
   c.fillStyle = '#e8262c';
   c.fillRect(0, 416, 336, 32);
   L(
@@ -264,7 +242,7 @@ function coverCanvas(i, w) {
     }),
     4,
   );
-  txt(c, ['1 se 4 players', 'Split screen ya baari-baari', 'Split screen ya baari-baari'][i], 12, 439, 19, {
+  txt(c, ['1 se 4 players', '3D · 1v1 ya 2v2 · bots ya online', 'Split screen ya baari-baari'][i], 12, 439, 19, {
     align: 'left',
     font: '"Baloo 2"',
     weight: 800,
@@ -289,6 +267,7 @@ function menu() {
     Net.send({ k: 'lobby' });
   }
   scene = 'menu';
+  game?.stop?.();
   game = null;
   paused = false;
   Snd.hush();
@@ -346,6 +325,10 @@ const pickCtl = (el, repaint) =>
   );
 // Redraw the setup page from opt: only modes and controls that make sense for this game stay clickable.
 function paintSetup() {
+  $('f-d').hidden = G.id !== 'fps';
+  if (G.id === 'fps') return paintFps();
+  legend('f-n', 'Kitne players?');
+  legend('f-c', 'P1 ka control?');
   const adj = G.id === 'adjust',
     tooMany = !adj && opt.n > 2,
     mode = tooMany ? 'turns' : opt.mode;
@@ -400,6 +383,38 @@ function paintSetup() {
   $('s-keys').innerHTML = IS_TOUCH && opt.real !== 'online' ? 'Screen ke apne hisse ko dabao.' : k;
   $('go').textContent = opt.real === 'online' ? 'Room banao' : 'Shuru karo';
 }
+const legend = (id, s) => ($(id).querySelector('legend').textContent = s);
+// The shooter's page: 1v1 or 2v2, your side, bots or online, and how sharp the bots are.
+function paintFps() {
+  const side = TEAM[opt.fteam],
+    hero = HERO[side.hero];
+  opt.real = opt.fhow === 'online' ? 'online' : 'bots';
+  $('s-name').textContent = G.name;
+  $('s-how').textContent = `Takshashila mein Holi: jeetne wali team ko Indian Coffee House ki khidki wali table. E: ${hero.e.name}. Q: ${hero.q.name}.`;
+  legend('f-n', 'Match');
+  pick($('s-n'), [[1, '1 vs 1'], [2, '2 vs 2']], opt.fmode, (v) => (opt.fmode = v), paintSetup);
+  legend('f-c', 'Tumhari team');
+  pick($('s-c'), [[0, 'Mridul', 'hosteller'], [1, 'Shreyas', 'day scholar']], opt.fteam, (v) => (opt.fteam = v), paintSetup);
+  $('f-n').hidden = $('f-c').hidden = false;
+  pick(
+    $('s-m'),
+    [
+      ['bots', 'Bots ke saath', 'akele bhi'],
+      ['online', 'Online', 'dost ke phone/laptop se'],
+    ],
+    opt.fhow,
+    (v) => (opt.fhow = v),
+    paintSetup,
+  );
+  pick($('s-d'), BOT.map((b, i) => [i, b.name]), opt.fdiff, (v) => (opt.fdiff = v), paintSetup);
+  $('s-keys').innerHTML =
+    opt.real === 'online'
+      ? 'Agle screen pe room ka code milega. Khaali jagah bots bharenge.'
+      : IS_TOUCH
+        ? 'Baayan angootha chalao, daayan angootha se nishana. Dushman nishane pe ho toh pichkari khud chalti hai.'
+        : `${keyTag(0, 'WASD')} chalo · mouse nishana · click squirt · ${keyTag(0, 'Space')} ${keyTag(0, 'R')} ${keyTag(0, 'E')} ${keyTag(0, 'Q')}`;
+  $('go').textContent = opt.real === 'online' ? 'Room banao' : 'Shuru karo';
+}
 // The big red button. One seed per match, so every turn gets the same course.
 function start() {
   if (opt.real === 'online') return Net.role === 'host' ? openLobby() : (Net.host(), openLobby());
@@ -437,7 +452,13 @@ function playOnline(i) {
 // The one place where a game begins: alone, together, in turns or online. Every game class has the same methods:
 // step(dt), draw(c), key(player, button, down), at(x), side(player, x), done and results().
 function play(o) {
-  game = G.id === 'adjust' ? new AdjustGame(o) : G.id === 'chai' ? new ChaiGame(o) : new PairGame(o);
+  game?.stop?.();
+  game =
+    G.id === 'adjust'
+      ? new AdjustGame(o)
+      : G.id === 'fps'
+        ? new FpsGame({ ...o, fps: Net.playing ? Net.opts : null })
+        : new PairGame(o);
   held.clear();
   touches.clear();
   acc = 0;
@@ -452,6 +473,7 @@ function play(o) {
 // A game ended: hand over to the next player, or show the results page.
 function finish() {
   const r = game.results();
+  game.stop?.();
   Snd.hush();
   if (opt.real === 'turns') {
     scores.push(...r);
@@ -464,14 +486,14 @@ function finish() {
     tie = scores.length > 1 && scores[1].score === top.score;
   const nm = (s) => (s.player === null || s.player === undefined ? s.name : `P${s.player + 1}`);
   $('o-title').textContent =
-    scores.length === 1 ? top.label : tie ? 'Barabar! Dosti bach gayi' : `${nm(top)} jeet gaya!`;
+    r.title || (scores.length === 1 ? top.label : tie ? 'Barabar! Dosti bach gayi' : `${nm(top)} jeet gaya!`);
   $('o-list').replaceChildren(
     ...scores.map((s) => {
       const li = document.createElement('li');
-      li.style.background = s.player === null || s.player === undefined ? '#8d88a6' : PCOL[s.player];
+      li.style.background = s.col || (s.player === null || s.player === undefined ? '#8d88a6' : PCOL[s.player]);
       const a = document.createElement('span'),
         b = document.createElement('span');
-      a.textContent = nm(s);
+      a.textContent = s.col ? s.name : nm(s);
       b.textContent = s.label;
       li.append(a, b);
       return li;
@@ -490,7 +512,7 @@ function finish() {
 }
 function best(top) {
   // best score on this computer
-  if (opt.real === 'online' || (G.id === 'adjust' && opt.real !== 'turns')) return '';
+  if (opt.real === 'online' || G.id === 'fps' || (G.id === 'adjust' && opt.real !== 'turns')) return '';
   try {
     const k = `dk-${G.id}`,
       old = JSON.parse(localStorage.getItem(k) || 'null');
@@ -513,6 +535,7 @@ const alone = () =>
   game.me !== null && game.me !== undefined ? game.me : game.players.length === 1 ? game.players[0] : null; // the only person at this laptop, if so
 function keyFor(code) {
   // -> [player, button]
+  if (game.own) return null;
   const one = alone();
   if (G.id === 'adjust') {
     if (one !== null) return ADJ_KEYS.some((k) => k[0] === code) ? [one, 0] : null;
@@ -527,7 +550,7 @@ function keyFor(code) {
 }
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
-    if (scene === 'play') pause($('pause').hidden);
+    if (scene === 'play') pause(game.own || $('pause').hidden); // in the shooter Esc frees the mouse: only pause
     else if (scene === 'lobby') quitRoom();
     else if (scene === 'setup' || !$('cred').hidden) menu();
     return;
@@ -555,7 +578,7 @@ function letGo() {
 const stageX = (e) => (e.clientX - cv.getBoundingClientRect().left) / stage.s;
 function whose(e, x) {
   // the mouse is always P1's, and only if chosen; a finger belongs to the part of the screen it touches
-  if (scene !== 'play' || paused || (e.pointerType === 'mouse' && opt.ctl !== 'mouse')) return null;
+  if (scene !== 'play' || paused || game.own || (e.pointerType === 'mouse' && opt.ctl !== 'mouse')) return null;
   return alone() ?? (e.pointerType === 'mouse' ? game.players[0] : game.at(x));
 }
 cv.addEventListener('pointerdown', (e) => {
@@ -597,6 +620,7 @@ function pause(on) {
     $('resume').focus({ preventScroll: true });
   } else {
     document.activeElement?.blur();
+    game.resume?.();
     if (G.id === 'adjust') Snd.loop('busloop', true, 0.35);
   }
 }
@@ -644,6 +668,7 @@ const canLink = /^https?:$/.test(location.protocol),
   roomLink = () => `${location.origin}${location.pathname}#${Net.code}`;
 function openLobby() {
   scene = 'lobby';
+  game?.stop?.();
   game = null;
   paused = false;
   Snd.hush();
@@ -667,14 +692,15 @@ function paintLobby() {
         : 'Dost apne laptop pe yehi game khole, "Room join karo" dabaye aur ye code daale:'
       : 'Host se 4 akshar ka code lo.');
   $('l-form').hidden = !!Net.role;
-  $('f-lc').hidden = IS_TOUCH || !Net.role;
+  $('f-lc').hidden = IS_TOUCH || !Net.role || G?.id === 'fps';
   pickCtl($('l-c'), paintLobby);
   $('l-list').replaceChildren(
     ...((Net.role && Net.conns.some((c) => c.open)) || ready
       ? Array.from({ length: Net.n }, (_, i) => {
           const li = document.createElement('li');
           li.style.background = PCOL[i];
-          li.textContent = `P${i + 1}${i === Net.you ? ' (tum)' : ''}`;
+          const side = G?.id === 'fps' && host ? ` · ${TEAM[i % 2 ? 1 - opt.fteam : opt.fteam].name}` : '';
+          li.textContent = `P${i + 1}${i === Net.you ? ' (tum)' : ''}${side}`;
           return li;
         })
       : []),

@@ -6,6 +6,7 @@
     "setup": "playwright install chromium firefox",
     "test": "node smoke.mjs && node balance.mjs",
     "online": "node online.mjs",
+    "fps": "node fps.mjs",
     "alone": "node alone.mjs",
     "shots": "node shots.mjs"
   },

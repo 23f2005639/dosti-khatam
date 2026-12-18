@@ -8,7 +8,7 @@ fs.copyFileSync(FILE, D + '/index.html');
 const O = SHOTS;
 for (const [n, t, o] of [
   ['firefox', firefox, { firefoxUserPrefs: { 'media.autoplay.default': 0 } }],
-  ['chromium', chromium, { args: ['--autoplay-policy=no-user-gesture-required'] }],
+  ['chromium', chromium, { args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }],
 ]) {
   const b = await t.launch(o);
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
@@ -53,7 +53,7 @@ for (const [n, t, o] of [
   });
   const real = snd.filter((x) => !x.startsWith('slow'));
   console.log('  sounds that fail to decode:', real.length ? real.join() : 'none');
-  for (const [i, g] of ['adjust', 'chai', 'pair'].entries()) {
+  for (const [i, g] of ['adjust', 'fps', 'pair'].entries()) {
     await p.locator('.comic').nth(i).click();
     await p.click('#go');
     await p.waitForTimeout(3000);

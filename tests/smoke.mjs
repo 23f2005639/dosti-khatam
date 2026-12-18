@@ -7,21 +7,21 @@ import { open, ok, SHOTS } from './common.mjs';
       ev((s) => {
         for (let i = 0; i < s * 120 && !game.done; i++) game.step(1 / 120);
       }, s);
-  // keyboard only: menu -> chai -> 1 player
+  // keyboard only: menu -> shooter -> bots
   await p.keyboard.press('Tab');
   await p.keyboard.press('Enter');
   await p.waitForTimeout(100);
-  ok('keyboard opens setup', await ev(() => scene === 'setup' && G.id === 'chai'));
-  await p.click('#s-n button[data-v="1"]');
+  ok('keyboard opens setup', await ev(() => scene === 'setup' && G.id === 'fps'));
   await p.click('#go');
-  await skip(2.3);
-  const x0 = await ev(() => game.p[0].sim.gx);
-  await p.keyboard.down('KeyD');
-  await p.waitForTimeout(350);
-  await p.keyboard.up('KeyD');
-  ok('D moves glass right', await ev((x) => game.p[0].sim.gx > x + 30, x0));
-  await skip(6);
-  await p.screenshot({ path: SHOTS + 'solo-chai.png' });
+  await p.waitForFunction(() => game?.ready, null, { timeout: 60000 });
+  await ev(() => (game.stT = 5));
+  await skip(0.1);
+  const x0 = await ev(() => game.mine.at.x);
+  await p.keyboard.down('KeyW');
+  await p.waitForTimeout(400);
+  await p.keyboard.up('KeyW');
+  ok('W walks forward', await ev((x) => game.mine.at.x > x + 0.8, x0));
+  await p.screenshot({ path: SHOTS + 'solo-fps.png' });
   await p.keyboard.press('Escape');
   await p.waitForTimeout(120);
   const t1 = await ev(() => game.t);
@@ -31,6 +31,7 @@ import { open, ok, SHOTS } from './common.mjs';
   await p.click('#resume');
   await p.waitForTimeout(150);
   ok('resume', await ev((t) => game.t > t, t1));
+  await ev(() => document.exitPointerLock()); // the shooter locks the mouse to the game; Esc does this for players
   await p.click('#b-mute');
   ok('mute', await ev(() => Snd.muted && Snd.music.paused));
   await p.click('#b-mute');
@@ -69,7 +70,7 @@ import { open, ok, SHOTS } from './common.mjs';
   ok('release fires', await ev(() => game.sim.b.every((q) => !q.charging || q.human === null)));
   const ms = await ev(() => {
     const o = [];
-    for (const i of [0, 1, 2]) {
+    for (const i of [0, 2]) {
       setup(i);
       opt.n = 2;
       opt.mode = 'together';
@@ -108,28 +109,16 @@ import { open, ok, SHOTS } from './common.mjs';
   ok('no errors on a phone', !errs.length, errs.join('\n'));
   await b.close();
 }
-// mouse control, and the round that ends when the last real player falls
+// the round that ends when the last real player falls
 {
   const { b, p, errs } = await open();
   const skip = (n) =>
     p.evaluate((n) => {
       for (let i = 0; i < n; i++) game.step(1 / 120);
     }, n);
-  await p.locator('.comic').nth(1).click();
+  await p.locator('.comic').nth(0).click();
   await p.click('#s-n button[data-v="1"]');
   await p.click('#s-c button[data-v="mouse"]');
-  await p.click('#go');
-  await skip(260);
-  await p.mouse.move(900, 400);
-  await p.waitForTimeout(600);
-  ok('mouse moves the glass', await p.evaluate(() => Math.abs(game.p[0].sim.gx - 260) < 3));
-  await p.keyboard.down('KeyA');
-  await p.waitForTimeout(300);
-  await p.keyboard.up('KeyA');
-  ok('keys take over from the mouse', await p.evaluate(() => game.p[0].sim.gx < 230));
-  await p.keyboard.press('Escape');
-  await p.click('#quit');
-  await p.locator('.comic').nth(0).click();
   await p.click('#go');
   await skip(260);
   ok(

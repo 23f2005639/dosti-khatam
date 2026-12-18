@@ -41,6 +41,7 @@ body {
   transform-origin: 0 0;
   overflow: hidden;
 }
+#gl, /* the shooter's 3D picture, under the page canvas */
 #cv {
   position: absolute;
   inset: 0;

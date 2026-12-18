@@ -15,7 +15,10 @@ export function ok(name, pass, extra = '') {
 }
 
 export async function open(viewport = { width: 1280, height: 720 }, context = {}) {
-  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  // software 3D, since headless Chrome has no GPU (the shooter needs WebGL)
+  const b = await chromium.launch({
+    args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
   const p = await b.newPage({ viewport, ...context });
   const errs = [];
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300)));

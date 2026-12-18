@@ -81,39 +81,6 @@ console.log(
         out.human[k] = Math.round(w / 4) + '%';
         out.survival[k] = `${(sc / 150).toFixed(1)} in ${(st / 150).toFixed(0)}s`;
       }
-      // human-like error models for the other two games
-      const chai = (lag, sl, mouse) => {
-        let z = 0;
-        for (let i = 0; i < 20; i++) {
-          const s = new ChaiSim(i, 0),
-            h = [];
-          for (let t = 0; t < 60; t += 1 / 120) {
-            const d = s.drops.find((d) => d.T - d.t < 0.15);
-            h.push(d ? d.x : s.kx);
-            const g = h[Math.max(0, h.length - 1 - Math.round(lag * 120))];
-            if (mouse) s.step(1 / 120, 0, g);
-            else s.step(1 / 120, g < s.gx - sl ? -1 : g > s.gx + sl ? 1 : 0);
-          }
-          z += s.best;
-        }
-        return heightText(z / 20);
-      };
-      out.chai = {
-        nothing: chai(99, 1e9),
-        slow: chai(0.35, 25),
-        okay: chai(0.22, 18),
-        sharp: chai(0.08, 10),
-        mouseSlow: chai(0.35, 0, true),
-        mouseOkay: chai(0.22, 0, true),
-        mouseSharp: chai(0.08, 0, true),
-      };
-      {
-        const s = new ChaiSim(1, 0);
-        for (let i = 0; i < 60; i++) s.step(1 / 120, 1);
-        const x = s.gx;
-        for (let i = 0; i < 60; i++) s.step(1 / 120, 0);
-        out.chaiSlideAfterLettingGo = (s.gx - x).toFixed(1) + ' px';
-      }
       {
         const seats = [];
         for (let sd = 0; sd < 2; sd++) {
@@ -171,7 +138,7 @@ const fz = await p.evaluate(() => {
   const codes = ['KeyA', 'KeyD', 'KeyL', 'Space', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Escape'],
     R = rng(77);
   for (const [i, g] of GAMES.entries())
-    for (const pl of [1, 2, 3, 4])
+    for (const pl of g.id === 'fps' ? [] : [1, 2, 3, 4]) // the shooter loads models first: fps.mjs tests it
       for (const mode of ['together', 'turns']) {
         setup(i);
         opt.n = pl;

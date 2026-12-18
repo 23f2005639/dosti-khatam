@@ -11,14 +11,8 @@ const ff = (s, bot) =>
         if (bot && game.p)
           for (const q of game.p) {
             const m = q.sim;
-            if (G.id === 'chai') {
-              const d = m.drops.find((d) => d.T - d.t < 0.12);
-              const t = d ? d.x : m.kx;
-              q.down = [t < m.gx - 10, t > m.gx + 10];
-            } else {
-              const g = m.g.find((g) => g.st === 'come' && g.id !== 'kid' && Math.abs(g.hit - m.t) < 0.03 * (1 + q.id));
-              if (g) m.press(g.side);
-            }
+            const g = m.g.find((g) => g.st === 'come' && g.id !== 'kid' && Math.abs(g.hit - m.t) < 0.03 * (1 + q.id));
+            if (g) m.press(g.side);
           }
         game.step(1 / 120);
       }
@@ -27,7 +21,7 @@ const ff = (s, bot) =>
   );
 await p.waitForTimeout(400);
 await shot('0-menu');
-for (const [i, g] of ['adjust', 'chai', 'pair'].entries()) {
+for (const [i, g] of ['adjust', 'fps', 'pair'].entries()) {
   await p.locator('.comic').nth(i).click();
   await p.waitForTimeout(150);
   await shot(`${g}-1-setup`);

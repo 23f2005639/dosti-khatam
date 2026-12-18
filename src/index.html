@@ -28,6 +28,7 @@
       <div class="two"><fieldset id="f-n"><legend>Kitne players?</legend><div class="opts" id="s-n"></div></fieldset>
       <fieldset id="f-c"><legend>P1 ka control?</legend><div class="opts" id="s-c"></div></fieldset></div>
       <fieldset id="f-m"><legend>Kaise kheloge?</legend><div class="opts" id="s-m"></div></fieldset>
+      <fieldset id="f-d" hidden><legend>Bot kitne tez?</legend><div class="opts" id="s-d"></div></fieldset>
       <p id="s-keys"></p>
       <div class="row"><button id="back" class="btn">Wapas</button><button id="go" class="btn main">Shuru karo</button></div>
     </div>
@@ -56,18 +57,20 @@
 
   <section id="cred" class="scr dim" hidden>
     <div class="sheet mid"><h2>Credits</h2>
-      <p>Props: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, CC BY-SA 4.0. Fonts: Modak and Baloo 2 (Ek Type), OFL. Sound effects: Freesound, CC0. Meme voices and film songs belong to their owners: private, non-commercial showcase only.</p>
+      <p>Props: <a href="https://openmoji.org" target="_blank" rel="noopener">OpenMoji</a>, CC BY-SA 4.0. Fonts: Modak and Baloo 2 (Ek Type), OFL. Sound effects: Freesound, CC0. 3D: <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, MIT; people made with MakeHuman/MPFB (CC0) with clothes by Mindfront and Elvaerwyn (CC BY); moves from Quaternius' Universal Animation Library (CC0); college bus by Poly by Google and scooter by Jasmine Roberts (both CC BY 3.0, poly.pizza). Campus map: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL. Meme voices and film songs belong to their owners: private, non-commercial showcase only.</p>
       <div class="row"><button id="c-ok" class="btn main">Theek hai</button></div></div>
   </section>
 
   <div id="tools"><button id="b-pause" aria-label="Pause" hidden>II</button><button id="b-mute" aria-label="Sound on or off">♪</button></div>
 </div>
 <p id="rotate">Phone ko aada karo (landscape)</p>
+<script src="vendor/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/people.js"></script>
 <script src="js/adjust.js"></script>
 <script src="js/panels.js"></script>
-<script src="js/chai.js"></script>
+<script src="js/campus.js"></script>
+<script src="js/fps.js"></script>
 <script src="js/pair.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>
