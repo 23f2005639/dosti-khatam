@@ -1,16 +1,26 @@
-// Online rooms: laptops talk straight to each other (WebRTC); PeerJS's free server only introduces them by room code.
-// P1 hosts and every message goes through P1. Bus game: P1 runs the rules. Other two: everyone plays locally and shares button logs.
-// BUILD is a fingerprint of the code, made by build.py. Replays only work if everyone runs the same code,
-// so a friend with another version is refused. ABC leaves out I, L, O and S, which are easy to misread.
+// Online rooms go through our own server (server/server.mjs on Azure): every phone and laptop talks only to it,
+// so a Wi-Fi that blocks device-to-device traffic, or a phone on mobile data, can still play.
+// P1 hosts and runs the match; the server passes messages between P1 and the friends.
+// BUILD is a fingerprint of the code, made by build.py. Everyone must run the same code, so the server refuses
+// a friend with another version.
 const BUILD = window.BUILD || 'dev',
-  ROOM = 'dosti-khatam-',
-  ABC = 'ABCDEFGHJKMNPQRTUVWXYZ',
-  MAX_PLAYERS = 4;
-// role: null (offline), host or guest. conns: a host has one connection per friend, a guest has only the host.
+  MAX_PLAYERS = 4,
+  // Served by our own server (or a local test server): use it. Opened as a file or from another site: use Azure.
+  SERVER =
+    location.protocol === 'http:' || location.hostname.endsWith('.cloudapp.azure.com')
+      ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`
+      : 'wss://dostikhatam.southeastasia.cloudapp.azure.com/ws';
+const WHY = {
+  none: (c) => `Room ${c} nahi mila. Code check karo.`,
+  version: () => 'Dono device pe game ka alag version hai. Dono page refresh karo.',
+  full: () => 'Room bhar gaya hai.',
+  busy: () => 'Server abhi bhara hua hai, thodi der mein try karo.',
+};
+// role: null (offline), host or guest. conns: the host has one per friend, a guest has one (the host).
 // Messages all have a kind k:  room (your number), start, g (game data), bye (someone left), lobby, no (refused), hi.
 const Net = {
   role: null,
-  peer: null,
+  ws: null,
   conns: [],
   code: '',
   you: 0,
@@ -26,110 +36,104 @@ const Net = {
     this.status = s;
     if (scene === 'lobby') paintLobby();
   },
-  // Open a room: register the code with the PeerJS server, then wait for friends.
+  // Open a room: the server gives back a 4-letter code.
   host() {
     this.leave();
     this.role = 'host';
     this.you = 0;
     this.n = 1;
-    this.code = Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
-    const p = this.start(ROOM + this.code, 'Room ban raha hai...');
-    if (!p) return;
-    p.on('open', () => {
-      if (p === this.peer) this.say('');
-    });
-    p.on('connection', (c) => {
-      c.on('open', () => {
-        const why =
-          c.metadata?.v !== BUILD
-            ? 'Dono laptop pe game ka alag version hai. Same file kholo.'
-            : this.conns.length >= MAX_PLAYERS - 1
-              ? 'Room bhar gaya hai.'
-              : '';
-        if (p !== this.peer || why) {
-          c.send({ k: 'no', why });
-          setTimeout(() => c.close(), 800);
-          return;
-        }
-        c.seen = performance.now();
-        c.num = null;
-        this.conns.push(c);
-        this.roster();
-      });
-      c.on('data', (m) => {
-        if (this.conns.includes(c) && m && typeof m === 'object') this.fromGuest(c, m);
-      });
-      c.on('close', () => this.lost(c));
-      c.on('error', () => {});
-    });
+    this.open({ k: 'host', v: BUILD }, 'Room ban raha hai...');
   },
-  // Enter a friend's room. Give up after 20 s, because a strict Wi-Fi gives no error, only silence.
+  // Enter a friend's room. Give up after 12 s of silence.
   join(code) {
     this.leave();
     this.role = 'guest';
     this.code = code;
-    const p = this.start(undefined, 'Room dhoondh rahe hain...');
-    if (!p) return;
-    p.on('open', () => {
-      if (p !== this.peer || this.conns.length) return;
-      const c = p.connect(ROOM + code, { reliable: true, serialization: 'json', metadata: { v: BUILD } });
-      this.conns = [c];
-      c.on('open', () => {
-        c.seen = performance.now();
-        clearTimeout(this.timer);
-        this.say('Jud gaye!');
-      });
-      c.on('data', (m) => {
-        if (this.conns[0] === c && m && typeof m === 'object') this.fromHost(m);
-      });
-      c.on('close', () => {
-        if (this.conns[0] === c) this.fail('Host chala gaya.');
-      });
-      c.on('error', () => {});
-    });
-    this.timer = setTimeout(() => {
-      if (p === this.peer)
-        this.fail('Connection nahi bana. Dono laptop ek hi Wi-Fi ya phone hotspot pe lao, phir try karo.');
-    }, 20000);
+    this.open({ k: 'join', code, v: BUILD }, 'Room dhoondh rahe hain...');
   },
-  // Shared by both: connect to the PeerJS server and turn its errors into something a player can act on.
-  start(id, status) {
-    if (!window.Peer || !window.RTCPeerConnection) {
-      this.fail('Ye browser online khel support nahi karta. Chrome ya Firefox mein kholo.');
-      return null;
+  // Connect to the server and wire its messages to the host or guest side.
+  open(first, status) {
+    if (!window.WebSocket) return this.fail('Ye browser online khel support nahi karta. Chrome ya Firefox mein kholo.');
+    let ws;
+    try {
+      ws = this.ws = new WebSocket(SERVER);
+    } catch {
+      return this.fail('Online server tak nahi pahunche. Internet check karo.');
     }
-    const p = (this.peer = new Peer(id));
-    p.on('error', (e) => {
-      if (p !== this.peer) return;
-      if (e.type === 'unavailable-id') return this.host(); // someone already has this code: take another
-      if (e.type === 'peer-unavailable') return this.fail(`Room ${this.code} nahi mila. Code check karo.`);
-      if (this.conns.some((c) => c.open)) return; // the introducing server dropped, but the laptops are still connected
-      this.fail('Online server tak nahi pahunche. Internet check karo.');
-    });
-    p.on('disconnected', () =>
-      setTimeout(() => {
-        if (p === this.peer && !p.destroyed && p.disconnected) p.reconnect();
-      }, 2000),
-    );
+    const mine = () => ws === this.ws; // events from an old socket are ignored
+    ws.onopen = () => mine() && ws.send(JSON.stringify(first));
+    ws.onmessage = (e) => {
+      if (!mine()) return;
+      let q;
+      try {
+        q = JSON.parse(e.data);
+      } catch {
+        return;
+      }
+      if (q && typeof q === 'object') this.server(q);
+    };
+    ws.onclose = () => {
+      if (!mine()) return;
+      this.fail(this.role === 'guest' && this.conns.length ? 'Host se connection toot gaya.' : 'Server se connection toot gaya. Internet check karo.');
+    };
+    this.timer = setTimeout(() => {
+      if (mine() && !this.conns.length && this.role === 'guest') this.fail('Server se jawab nahi aaya. Internet check karo, phir try karo.');
+    }, 12000);
     this.say(status);
-    return p;
+  },
+  // One message from the server.
+  server(q) {
+    if (q.k === 'err') return this.fail((WHY[q.why] || WHY.busy)(this.code));
+    if (q.k === 'gone') return this.fail('Host chala gaya.');
+    if (this.role === 'host') {
+      if (q.k === 'code') {
+        this.code = q.code;
+        this.say('');
+      } else if (q.k === '+') {
+        const ws = this.ws;
+        const c = {
+          id: q.id,
+          open: true,
+          num: null,
+          seen: performance.now(),
+          send: (m) => ws.readyState === 1 && ws.send(JSON.stringify({ to: q.id, m })),
+          close: () => ws.readyState === 1 && ws.send(JSON.stringify({ kick: q.id })),
+        };
+        this.conns.push(c);
+        this.roster();
+      } else if (q.k === '-') {
+        const c = this.conns.find((c) => c.id === q.id);
+        if (c) this.lost(c);
+      } else if (q.k === 'm') {
+        const c = this.conns.find((c) => c.id === q.id);
+        if (c && q.m && typeof q.m === 'object') this.fromGuest(c, q.m);
+      }
+    } else if (q.k === 'joined') {
+      const ws = this.ws;
+      clearTimeout(this.timer);
+      this.conns = [{ open: true, seen: performance.now(), send: (m) => ws.readyState === 1 && ws.send(JSON.stringify({ m })), close: () => ws.close() }];
+      this.say('Jud gaye!');
+    } else if (q.k === 'm' && this.conns.length && q.m && typeof q.m === 'object') {
+      if (q.id === undefined) this.fromHost(q.m);
+      else if (q.m.k === 'g' && this.inGame && q.m.s === this.seed) game.hear(q.m.p, q.m); // straight from a friend
+    }
   },
   fail(why) {
     this.leave();
     this.status = why;
     openLobby();
   },
-  // Forget everything. peer is cleared first, so late events from the old room are ignored.
+  // Forget everything. ws is cleared first, so late events from the old room are ignored.
   leave() {
     clearTimeout(this.timer);
-    const p = this.peer;
-    this.peer = null;
+    const ws = this.ws;
+    this.ws = null;
     this.role = null;
     this.conns = [];
     this.playing = false;
     this.status = '';
     this.n = 1;
-    if (p) p.destroy();
+    if (ws) ws.close();
   },
   send(m, not) {
     for (const c of this.conns) if (c !== not && c.open) c.send(m);
@@ -137,6 +141,12 @@ const Net = {
   // Game data carries the seed of this match (s); anything left over from the last match is thrown away.
   game(m) {
     this.send({ k: 'g', s: this.seed, ...m });
+  },
+  // The same, but a guest's message also goes straight to the other friends (used for live positions).
+  shout(m) {
+    const g = { k: 'g', s: this.seed, p: this.you, ...m };
+    if (this.role === 'guest') this.ws?.readyState === 1 && this.ws.send(JSON.stringify({ m: g, all: 1 }));
+    else this.send(g);
   },
   // ---------- host ----------
   // Tell everyone their number after someone joins or leaves.
@@ -159,9 +169,10 @@ const Net = {
   startGame(i) {
     this.seed = (Math.random() * 1e9) | 0;
     this.n = this.conns.length + 1;
+    this.opts = { mode: opt.fmode, team: opt.fteam, diff: opt.fdiff }; // the shooter's setup page
     this.conns.forEach((c, j) => {
       c.num = j + 1;
-      c.send({ k: 'start', i, s: this.seed, n: this.n, you: j + 1 });
+      c.send({ k: 'start', i, s: this.seed, n: this.n, you: j + 1, o: this.opts });
     });
     this.you = 0;
     this.playing = true;
@@ -190,6 +201,7 @@ const Net = {
       this.seed = m.s;
       this.n = m.n;
       this.you = m.you;
+      this.opts = m.o && typeof m.o === 'object' ? m.o : null;
       this.playing = true;
       playOnline(m.i);
     } else if (m.k === 'bye' && this.inGame) game.drop(m.p);

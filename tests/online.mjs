@@ -1,6 +1,15 @@
-// Real online rooms between separate browsers, through the real PeerJS server: 3 players, all three games, people leaving.
+// Real online rooms between separate browsers through the room server (started here): 3 players, the bus and the
+// shaadi game, people leaving. The shooter has its own online test in fps.mjs. GAME_URL=https://... tests the live site.
 import { chromium, firefox } from 'playwright';
-import { URL, SHOTS as O, ok } from './common.mjs';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { SHOTS as O, ok } from './common.mjs';
+const PORT = 8000 + Math.floor(Math.random() * 900),
+  server = process.env.GAME_URL
+    ? null
+    : spawn('node', [fileURLToPath(new globalThis.URL('../server/server.mjs', import.meta.url))], { env: { ...process.env, PORT } }),
+  URL = process.env.GAME_URL || `http://localhost:${PORT}/`;
+await new Promise((r) => setTimeout(r, 800));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const C = { args: ['--autoplay-policy=no-user-gesture-required'] },
   errs = [];
@@ -29,7 +38,7 @@ const host = async (i) => {
   await A.click('#s-m button[data-v="online"]');
   await A.click('#go');
 };
-await host(1);
+await host(2);
 await A.waitForFunction(() => Net.role && !Net.status, null, { timeout: 20000 });
 const code = await A.evaluate(() => Net.code);
 for (const p of [B, D]) {
@@ -53,64 +62,7 @@ const over = async () => {
     [...document.querySelectorAll('#o-list li')].map((l) => l.innerText.replace(/\s+/g, ' ')).join(' | '),
   );
 };
-const K = { x: 640 };
-// chai: one full minute in real time, keys, mouse and idle
-await A.click('#l-go');
-let t0 = Date.now(),
-  snapped = false;
-while (Date.now() - t0 < 64500) {
-  const g = await Promise.all(
-    [A, B].map((p) =>
-      p.evaluate(() =>
-        game?.state === 'play'
-          ? {
-              d: (game.p[0].sim.drops.find((d) => d.T - d.t < 0.2) || { x: game.p[0].sim.kx }).x,
-              g: game.p[0].sim.gx,
-              c: game.cx,
-            }
-          : null,
-      ),
-    ),
-  );
-  if (g[0]) {
-    const z = g[0].d - g[0].g;
-    await A.keyboard[z > 15 ? 'down' : 'up']('KeyD');
-    await A.keyboard[z < -15 ? 'down' : 'up']('KeyA');
-  }
-  if (g[1]) await B.mouse.move(g[1].c + g[1].d, 400);
-  if (!snapped && Date.now() - t0 > 30000) {
-    snapped = true;
-    await shot(A, 'chai-host');
-    await shot(B, 'chai-guest');
-    console.log(
-      "     lag of friends' panels, steps of 1/120 s:",
-      JSON.stringify(await both(() => game.p.slice(1).map((q) => Math.round(game.t * 120) - q.n))),
-    );
-  }
-  await wait(30);
-}
-await A.keyboard.up('KeyA').catch(() => {});
-await A.keyboard.up('KeyD').catch(() => {});
-const drift = both(
-  () =>
-    new Promise((r) => {
-      const t = setInterval(() => {
-        if (!game || game.done || game.p.slice(1).every((q) => q.fin !== null && q.n >= q.got)) {
-          clearInterval(t);
-          r(game ? game.p.slice(1).map((q) => [q.sim.score(), q.fin]) : 'late');
-        }
-      }, 5);
-    }),
-).catch(() => []);
-console.log('     replayed score vs real score:', JSON.stringify(await drift));
-same('chai: same result on all 3', await over());
-await shot(B, 'over-guest');
-// pair: host goes to the menu, room stays open
-await A.click('#o-menu');
-await B.waitForFunction(() => scene === 'lobby');
-ok('guests wait while host picks', true);
-await host(2);
-ok('same room kept', await A.evaluate((c) => Net.code === c && Net.n === 3, code));
+// pair: everyone presses, results must match
 await A.click('#l-go');
 for (const p of P) await p.waitForFunction(() => game?.state === 'play');
 await both(() => {
@@ -129,10 +81,12 @@ await wait(20000);
 await shot(D, 'pair-guest');
 same('pair: same result on all 3', await over());
 await both(() => clearInterval(bot));
-// bus
+// bus: host goes to the menu, room stays open
 await A.click('#o-menu');
 await B.waitForFunction(() => scene === 'lobby');
+ok('guests wait while host picks', true);
 await host(0);
+ok('same room kept', await A.evaluate((c) => Net.code === c && Net.n === 3, code));
 await A.click('#l-go');
 for (const p of P) await p.waitForFunction(() => game?.state === 'play');
 await B.keyboard.down('KeyA');
@@ -148,7 +102,7 @@ await b[2].close();
 P.pop();
 await A.waitForFunction(() => !game.players.includes(2), null, { timeout: 15000 });
 ok('bus: friend leaves, computer takes the seat', await A.evaluate(() => !game.sim.b.some((p) => p.human === 2)));
-t0 = Date.now();
+const t0 = Date.now();
 while (Date.now() - t0 < 200000 && (await A.evaluate(() => scene === 'play'))) {
   for (const p of P) {
     await p.keyboard.down('KeyA');
@@ -168,3 +122,4 @@ ok('host leaves: friend is told', true, await B.evaluate(() => Net.status));
 await shot(B, 'host-gone');
 ok('no errors', !errs.length, errs.join('\n'));
 await b[1].close();
+server?.kill();
