@@ -1,8 +1,1 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "installCommand": "",
-  "buildCommand": "for f in src/js/*.js; do node --check $f || exit 1; done; python3 build.py && mkdir -p public && cp index.html public/",
-  "outputDirectory": "public",
-  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }]
-}
+{ "git": { "deploymentEnabled": false } }

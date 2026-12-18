@@ -10,9 +10,9 @@ Two games in one menu, for friends on one laptop or on up to 4 phones and laptop
 
 **Change the game:** edit the files in `src/`, run `python3 build.py`, and open `index.html`. Never edit `index.html` itself, it is overwritten. [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains the code.
 
-**Publish:** push to `main`. The Azure VM checks GitHub every minute, rebuilds the page and restarts the server if its code changed (set up once with `server/setup-vm.sh`). Vercel still builds its copy too (see `vercel.json`); its online rooms also use the Azure server. GitHub runs the full tests at the same time but does not hold the website back, so run `npm test` before a big push.
+**Publish:** push to `main`. The Azure VM checks GitHub every minute, rebuilds the page and restarts the server if its code changed (set up once with `server/setup-vm.sh`). GitHub runs the full tests at the same time but does not hold the website back, so run `npm test` before a big push.
 
-**Azure costs:** one Standard_B2ats_v2 VM (free 750 hours a month on Azure for Students), its 64 GB disk (free tier) and a public IP (about $3.6 a month from the student credit). A budget alert in the resource group `rg-dosti-khatam` emails the owner at $4 and $7.20. To stop all costs: `az group delete -n rg-dosti-khatam`.
+**Azure costs:** one Standard_B2ats_v2 VM (free 750 hours a month on Azure for Students, else $0.0118 an hour), its 64 GB P6 disk (free tier, else about $10 a month) and a public IP ($0.005 an hour, about $3.65 a month, from the student credit). A budget alert in the resource group `rg-dosti-khatam` emails the owner at $4 and $7.20. To stop all costs: `az group delete -n rg-dosti-khatam`.
 
 | Game | Players | Keys |
 |---|---|---|

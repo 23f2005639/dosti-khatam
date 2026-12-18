@@ -1,5 +1,5 @@
 # Every push: build the game and play it in a hidden browser. A red cross on GitHub means something broke.
-# Publishing is separate: Vercel watches the main branch itself (settings in vercel.json).
+# Publishing is separate: the Azure VM pulls main itself (server/setup-vm.sh).
 name: Test
 on: [push]
 
